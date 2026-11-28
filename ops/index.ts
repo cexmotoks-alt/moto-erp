@@ -18,6 +18,16 @@ function baglan(): SupabaseClient {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new OpsHatasi("NEXT_PUBLIC_SUPABASE_URL ve SUPABASE_SERVICE_ROLE_KEY ortam değişkenleri gerekli (.env.local veya güvenli ortam ayarı)");
+  // Bulut oturumunda gerçek anahtar dosyada durmaz: değer "proxy" ise ağ katmanı "apikey" başlığına
+  // gerçek anahtarı kendisi koyar; çakışmasın diye Authorization başlığı gönderilmez.
+  if (key === "proxy") {
+    const vekilFetch: typeof fetch = (girdi, ayar) => {
+      const h = new Headers(ayar?.headers ?? (girdi instanceof Request ? girdi.headers : undefined));
+      h.delete("authorization");
+      return fetch(girdi, { ...ayar, headers: h });
+    };
+    return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: vekilFetch } });
+  }
   return createClient(url, key, { auth: { persistSession: false } });
 }
 let _db: SupabaseClient | null = null;
