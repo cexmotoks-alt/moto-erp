@@ -178,3 +178,24 @@ describe("Sayım ve silme yasağı", () => {
     expect(log.length).toBeGreaterThan(0);
   }));
 });
+
+describe("Finans", () => {
+  it("döviz bozdurma gerçek kuru kaydeder ve iki kasayı günceller", () => islemde(async (b) => {
+    const k = await kur(b);
+    await b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'sermaye', 3000, 'EUR', 'Sermaye')`);
+    const [{ kur: oran }] = await b.olarak("yonetici", k.yonetici, `select doviz_bozdur(2200, 'TRY', 123000, '2026-11-28') as kur`);
+    expect(Number(oran)).toBeCloseTo(123000 / 2200, 4);
+    const kasa = Object.fromEntries((await b.q(`select para, bakiye from kasa_bakiyeleri`)).map((r) => [r.para, Number(r.bakiye)]));
+    expect(kasa).toEqual({ EUR: 800, TRY: 123000 });
+    expect(Number((await b.tek(`select kur_al('TRY', '2026-11-29') as k`)).k)).toBeCloseTo(55.909, 3);
+  }));
+
+  it("ödeme kapatılınca kasadan düşer; satış kategorisi elle girilemez", () => islemde(async (b) => {
+    const k = await kur(b);
+    const o = (await b.tek(`insert into odemeler (alacakli, tutar, para, vade) values ('Kargo', 230, 'EUR', '2026-12-01') returning id`)).id;
+    await b.olarak("yonetici", k.yonetici, `select odeme_yap($1)`, [o]);
+    expect(Number((await b.tek(`select bakiye from kasa_bakiyeleri where para = 'EUR'`)).bakiye)).toBe(-230);
+    await expect(b.olarak("yonetici", k.yonetici, `select odeme_yap($1)`, [o])).rejects.toThrow(/zaten ODENDI/);
+    await expect(b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'satis', 10, 'EUR', 'x')`)).rejects.toThrow(/kendi ekranından/);
+  }));
+});

@@ -1,0 +1,92 @@
+import Link from "next/link";
+import { Acilir, Alan, Bildirim, Baslik, Bos, Kart, Rozet } from "@/components/ui";
+import { eur } from "@/lib/bicim";
+import { Kategori, kategoriAgaci } from "@/lib/kategori";
+import { profilAl } from "@/lib/oturum";
+import { medyaUrl, supabase } from "@/lib/supabase/sunucu";
+import { urunEkle } from "./actions";
+
+type Ara = { ok?: string; hata?: string; filtre?: string; q?: string; kategori?: string };
+
+export default async function Urunler({ searchParams }: { searchParams: Promise<Ara> }) {
+  const ara = await searchParams;
+  const p = (await profilAl())!;
+  const db = await supabase();
+  const [{ data: urunler }, { data: kat }, { data: stok }] = await Promise.all([
+    db.from("urunler").select("id, kod, ad_tr, ad_sq, kategori_id, liste_fiyat_eur, aktif, ana_gorsel_id, medya:medya!urunler_ana_gorsel_fk(yol)").order("kod"),
+    db.from("kategoriler").select("*"),
+    db.from("stok_durumu").select("urun_id, depo, konsinye, kritik"),
+  ]);
+  const agac = kategoriAgaci((kat ?? []) as Kategori[]);
+  const katYol = new Map(agac.map((k) => [k.id, k.yol]));
+  const stokMap = new Map((stok ?? []).map((s) => [s.urun_id, s]));
+  const q = (ara.q ?? "").toLocaleLowerCase("tr");
+  const altKategoriler = (id: string): string[] => [id, ...agac.filter((k) => k.ust_id === id).flatMap((k) => altKategoriler(k.id))];
+  const katFiltre = ara.kategori ? new Set(altKategoriler(ara.kategori)) : null;
+  const liste = (urunler ?? []).filter((u) =>
+    (!q || `${u.kod} ${u.ad_tr} ${u.ad_sq}`.toLocaleLowerCase("tr").includes(q)) &&
+    (!katFiltre || (u.kategori_id && katFiltre.has(u.kategori_id))) &&
+    (ara.filtre !== "gorselsiz" || !u.ana_gorsel_id) &&
+    (ara.filtre !== "pasif" || !u.aktif));
+
+  return (
+    <>
+      <Baslik baslik="Ürünler" alt="Görseli ve liste fiyatı olmayan ürün satışa açılamaz.">
+        <Link className={`btn ${ara.filtre === "gorselsiz" ? "" : "btn-ikincil"} btn-kucuk`} href="/yonetim/urunler?filtre=gorselsiz">Görseli eksik</Link>
+        <Link className={`btn ${ara.filtre === "pasif" ? "" : "btn-ikincil"} btn-kucuk`} href="/yonetim/urunler?filtre=pasif">Satışta değil</Link>
+        <Link className="btn btn-ikincil btn-kucuk" href="/yonetim/urunler">Tümü</Link>
+      </Baslik>
+      <Bildirim ara={ara} />
+
+      {p.rol === "yonetici" && (
+        <Acilir baslik="+ Yeni ürün">
+          <form action={urunEkle} className="grid gap-3 md:grid-cols-3">
+            <Alan etiket="Ürün kodu (boş bırakılırsa otomatik)"><input name="kod" className="girdi" placeholder="ör. YP-001" /></Alan>
+            <Alan etiket="Ad (Türkçe)" className="md:col-span-2"><input name="ad_tr" className="girdi" required placeholder="ör. Kayış GY6 150" /></Alan>
+            <Alan etiket="Ad (Arnavutça)"><input name="ad_sq" className="girdi" placeholder="ör. Rrip GY6 150" /></Alan>
+            <Alan etiket="Kategori">
+              <select name="kategori_id" className="girdi"><option value="">— seçin —</option>
+                {agac.map((k) => <option key={k.id} value={k.id}>{k.yol}</option>)}</select>
+            </Alan>
+            <Alan etiket="Liste satış fiyatı (€)"><input name="liste_fiyat_eur" className="girdi" inputMode="decimal" /></Alan>
+            <Alan etiket="Minimum stok"><input name="min_stok" className="girdi" inputMode="numeric" defaultValue={5} /></Alan>
+            <Alan etiket="Açıklama (Türkçe)" className="md:col-span-3"><textarea name="aciklama_tr" className="girdi" rows={2} placeholder="Ölçü, uyumlu motor tipi, malzeme…" /></Alan>
+            <Alan etiket="Açıklama (Arnavutça)" className="md:col-span-3"><textarea name="aciklama_sq" className="girdi" rows={2} /></Alan>
+            <div className="md:col-span-3"><button className="btn">Ürünü kaydet</button></div>
+          </form>
+        </Acilir>
+      )}
+
+      <Kart>
+        <form className="mb-3 flex flex-wrap gap-2">
+          <input name="q" defaultValue={ara.q} className="girdi max-w-xs" placeholder="Ara: kod veya ad" />
+          <select name="kategori" defaultValue={ara.kategori} className="girdi max-w-xs"><option value="">Tüm kategoriler</option>
+            {agac.map((k) => <option key={k.id} value={k.id}>{k.yol}</option>)}</select>
+          {ara.filtre && <input type="hidden" name="filtre" value={ara.filtre} />}
+          <button className="btn btn-ikincil">Filtrele</button>
+        </form>
+        {liste.length === 0 ? <Bos>Ürün bulunamadı.</Bos> : (
+          <div className="tablo-kap"><table className="tablo">
+            <thead><tr><th></th><th>Kod</th><th>Ürün</th><th>Kategori</th><th className="sag">Fiyat</th><th className="sag">Depo</th><th className="sag">Konsinye</th><th>Durum</th></tr></thead>
+            <tbody>{liste.map((u) => {
+              const s = stokMap.get(u.id);
+              const g = (u.medya as unknown as { yol: string } | null)?.yol;
+              return (
+                <tr key={u.id}>
+                  <td className="w-12">{g ? <img src={medyaUrl(g)!} alt="" className="h-10 w-10 rounded object-cover" /> : <div className="h-10 w-10 rounded bg-[var(--yuzey-2)]" />}</td>
+                  <td className="whitespace-nowrap font-mono text-xs">{u.kod}</td>
+                  <td><Link href={`/yonetim/urunler/${u.id}`} className="font-semibold hover:underline">{u.ad_tr}</Link><div className="alt-metin">{u.ad_sq}</div></td>
+                  <td className="alt-metin">{(u.kategori_id && katYol.get(u.kategori_id)) || "—"}</td>
+                  <td className="sag">{eur(u.liste_fiyat_eur)}</td>
+                  <td className="sag">{s?.depo ?? 0}{s?.kritik && u.aktif ? " ⚠" : ""}</td>
+                  <td className="sag">{s?.konsinye ?? 0}</td>
+                  <td>{u.aktif ? <Rozet ton="basari">Satışta</Rozet> : !u.ana_gorsel_id ? <Rozet ton="uyari">Görsel yok</Rozet> : <Rozet>Pasif</Rozet>}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+        )}
+      </Kart>
+    </>
+  );
+}

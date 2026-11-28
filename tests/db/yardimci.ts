@@ -1,6 +1,6 @@
 import { Pool, PoolClient } from "pg";
 
-export const DB_URL = process.env.TEST_DB_URL ?? "postgresql://postgres@127.0.0.1:54322/moto_erp_test";
+export const DB_URL = process.env.TEST_DB_URL ?? "postgresql://postgres@127.0.0.1:54330/moto_erp_test";
 export const havuz = new Pool({ connectionString: DB_URL, max: 4 });
 
 export type Rol = "yonetici" | "ortak" | "bayi" | "servis" | "anonim";

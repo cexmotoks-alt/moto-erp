@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+:root {
+  --zemin: #f6f7f9;
+  --yuzey: #ffffff;
+  --yuzey-2: #f1f3f6;
+  --cizgi: #e3e6eb;
+  --metin: #14171c;
+  --metin-2: #5b6472;
+  --vurgu: #e4572e;      /* motor turuncusu */
+  --vurgu-metin: #ffffff;
+  --basari: #1f8a4c;
+  --basari-zemin: #e7f6ed;
+  --hata: #c0392b;
+  --hata-zemin: #fdecea;
+  --uyari: #a86b00;
+  --uyari-zemin: #fff5e0;
+  --golge: 0 1px 2px rgb(0 0 0 / 0.05), 0 1px 8px rgb(0 0 0 / 0.04);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --zemin: #0f1115;
+    --yuzey: #171a20;
+    --yuzey-2: #1e222a;
+    --cizgi: #2a2f39;
+    --metin: #eceff4;
+    --metin-2: #9aa3b2;
+    --vurgu: #ff6b3d;
+    --basari: #4cc483;
+    --basari-zemin: #12271b;
+    --hata: #ff6b5b;
+    --hata-zemin: #2c1513;
+    --uyari: #f0b44c;
+    --uyari-zemin: #2a210f;
+    --golge: none;
+    color-scheme: dark;
+  }
+}
+
+html, body { background: var(--zemin); color: var(--metin); }
+body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; }
+a { color: inherit; }
+
+.kart { background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: 12px; box-shadow: var(--golge); padding: 16px; }
+.kart-baslik { font-weight: 600; font-size: 15px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sayfa-baslik { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.alt-metin { color: var(--metin-2); font-size: 13px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 14px;
+  background: var(--vurgu); color: var(--vurgu-metin); border: 1px solid transparent; cursor: pointer; white-space: nowrap; }
+.btn:hover { filter: brightness(1.05); }
+.btn-ikincil { background: var(--yuzey-2); color: var(--metin); border-color: var(--cizgi); }
+.btn-tehlike { background: transparent; color: var(--hata); border-color: var(--hata); }
+.btn-kucuk { padding: 4px 10px; font-size: 13px; }
+
+.alan { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--metin-2); }
+.girdi { width: 100%; background: var(--yuzey); color: var(--metin); border: 1px solid var(--cizgi); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
+.girdi:focus { outline: 2px solid color-mix(in srgb, var(--vurgu) 40%, transparent); border-color: var(--vurgu); }
+
+.tablo-kap { overflow-x: auto; }
+.tablo { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tablo th { text-align: left; font-weight: 600; color: var(--metin-2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; padding: 8px 10px; border-bottom: 1px solid var(--cizgi); white-space: nowrap; }
+.tablo td { padding: 9px 10px; border-bottom: 1px solid var(--cizgi); vertical-align: middle; }
+.tablo tr:last-child td { border-bottom: 0; }
+.tablo .sag { text-align: right; font-variant-numeric: tabular-nums; }
+
+.rozet { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--yuzey-2); color: var(--metin-2); white-space: nowrap; }
+.rozet-basari { background: var(--basari-zemin); color: var(--basari); }
+.rozet-hata { background: var(--hata-zemin); color: var(--hata); }
+.rozet-uyari { background: var(--uyari-zemin); color: var(--uyari); }
+
+.bildirim { border-radius: 10px; padding: 10px 14px; font-size: 14px; border: 1px solid; }
+.bildirim-ok { background: var(--basari-zemin); color: var(--basari); border-color: color-mix(in srgb, var(--basari) 30%, transparent); }
+.bildirim-hata { background: var(--hata-zemin); color: var(--hata); border-color: color-mix(in srgb, var(--hata) 30%, transparent); }
+
+.istatistik { display: flex; flex-direction: column; gap: 2px; }
+.istatistik .deger { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.istatistik .etiket { font-size: 12px; color: var(--metin-2); text-transform: uppercase; letter-spacing: 0.03em; }
+
+details > summary { cursor: pointer; list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
