@@ -138,6 +138,18 @@ const tasma = await t.evaluate(() => document.documentElement.scrollWidth > wind
 kontrol("telefonda yatay taşma yok", !tasma);
 await t.screenshot({ path: `${CIKTI}/telefon-urunler.png` });
 
+// Meta katalog feed: anahtarsız 401, anahtarla sadece satıştaki ürünler, maliyet yok
+const feedIstek = (await tarayici.newContext()).request;
+const yetkisizFeed = await feedIstek.get(`${URL}/feed/meta`);
+kontrol("feed anahtarsız açılmaz", yetkisizFeed.status() === 401);
+const anahtar = process.env.FEED_ANAHTARI;
+if (anahtar) {
+  const r = await feedIstek.get(`${URL}/feed/meta?anahtar=${anahtar}`);
+  const govde = await r.text();
+  kontrol("feed CSV döner", r.status() === 200 && govde.startsWith("id,title"));
+  kontrol("feed görselsiz ürünü içermez", !govde.includes("YP-005"));
+  kontrol("feed maliyet içermez", !/maliyet|cost/i.test(govde));
+}
 kontrol("tarayıcı JS hatası yok", hatalar.length === 0, hatalar.join(" | "));
 console.log(sonuc.join("\n"));
 await tarayici.close();

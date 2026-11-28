@@ -8,7 +8,7 @@
     "test": "vitest run",
     "db:sifirla": "scripts/db-sifirla.sh",
     "db:demo": "scripts/db-sifirla.sh --demo",
-    "ops": "tsx ops/index.ts",
+    "ops": "node --env-file-if-exists=.env.local --import tsx ops/index.ts",
     "typecheck": "tsc --noEmit",
     "demo:yukle": "node --env-file=.env.local --import tsx scripts/demo-yukle.ts"
   },

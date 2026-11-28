@@ -12,6 +12,7 @@ const MENU: { href: string; ad: string; sadeceYonetici?: boolean }[] = [
   { href: "/yonetim/tedarikciler", ad: "Tedarikçiler", sadeceYonetici: true },
   { href: "/yonetim/satis", ad: "Satış" },
   { href: "/yonetim/musteriler", ad: "Bayiler ve müşteriler" },
+  { href: "/yonetim/pazarlama", ad: "Görsel ve pazarlama" },
   { href: "/yonetim/finans", ad: "Finans" },
   { href: "/yonetim/kullanicilar", ad: "Kullanıcılar", sadeceYonetici: true },
 ];

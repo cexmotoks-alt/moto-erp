@@ -23,7 +23,9 @@ export default async function Onay({ searchParams }: { searchParams: Promise<{ o
               <li key={q.id} className="flex flex-col gap-2 py-3 md:flex-row md:items-start md:justify-between">
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2"><Rozet>{q.tur}</Rozet>{q.departman && <Rozet>{q.departman}</Rozet>}<span className="font-semibold">{q.baslik}</span></div>
-                  {q.ozet && <p className="whitespace-pre-line text-sm">{q.ozet}</p>}
+                  {q.tur === "gorsel" && q.ozet.startsWith("http")
+                    ? <a href={q.ozet} target="_blank" rel="noreferrer"><img src={q.ozet} alt={q.baslik} className="max-h-64 rounded-lg border border-[var(--cizgi)]" /></a>
+                    : q.ozet && <p className="whitespace-pre-line text-sm">{q.ozet}</p>}
                   {q.denetci_sonucu && <p className="text-sm"><span className="font-semibold">Denetçi:</span> <span style={{ color: q.denetci_sonucu.startsWith("GEÇTİ") ? "var(--basari)" : "var(--hata)" }}>{q.denetci_sonucu}</span></p>}
                   <p className="alt-metin">{q.olusturan} · {tarih(q.olusturma)}</p>
                 </div>
