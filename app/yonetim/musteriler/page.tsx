@@ -1,8 +1,8 @@
 import { Acilir, Alan, Bildirim, Baslik, Bos, Kart, ParaSec, Rozet } from "@/components/ui";
 import { eur, yuzde } from "@/lib/bicim";
 import { profilAl } from "@/lib/oturum";
-import { supabase } from "@/lib/supabase/sunucu";
-import { musteriKaydet, tahsilatGir } from "./actions";
+import { servisIstemcisi, supabase } from "@/lib/supabase/sunucu";
+import { bayiGirisiAc, musteriKaydet, tahsilatGir } from "./actions";
 
 export default async function Musteriler({ searchParams }: { searchParams: Promise<{ ok?: string; hata?: string }> }) {
   const ara = await searchParams;
@@ -14,6 +14,17 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
   ]);
   const b = new Map((bakiye ?? []).map((x) => [x.musteri_id, x]));
   const yonetici = p.rol === "yonetici";
+  // Bayi paneli girişleri (e-postalar sadece yöneticiye)
+  const giris = new Map<string, string>();
+  if (yonetici) {
+    const [{ data: prof }, { data: kul }] = await Promise.all([
+      db.from("profiller").select("id, musteri_id").eq("rol", "bayi"),
+      servisIstemcisi().auth.admin.listUsers({ perPage: 200 }),
+    ]);
+    const email = new Map((kul?.users ?? []).map((u) => [u.id, u.email ?? ""]));
+    for (const x of prof ?? []) if (x.musteri_id) giris.set(x.musteri_id, [giris.get(x.musteri_id), email.get(x.id)].filter(Boolean).join(", "));
+  }
+  const girissizBayiler = (musteriler ?? []).filter((m) => m.tip === "bayi" && !giris.has(m.id));
   return (
     <>
       <Baslik baslik="Bayiler ve müşteriler" alt="Risk = kalan borç + bayideki konsinye malın bayi fiyatıyla değeri. Limit aşımı yönetici onayı ister." />
@@ -21,7 +32,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
       <Kart>
         {(musteriler ?? []).length === 0 ? <Bos>Henüz müşteri yok.</Bos> : (
           <div className="tablo-kap"><table className="tablo">
-            <thead><tr><th>Kod</th><th>Ad</th><th>Tip</th><th className="sag">İndirim</th><th className="sag">Kalan borç</th><th className="sag">Konsinye</th><th className="sag">Risk / limit</th></tr></thead>
+            <thead><tr><th>Kod</th><th>Ad</th><th>Tip</th><th className="sag">İndirim</th><th className="sag">Kalan borç</th><th className="sag">Konsinye</th><th className="sag">Risk / limit</th>{yonetici && <th>Panel girişi</th>}</tr></thead>
             <tbody>{(musteriler ?? []).map((m) => {
               const x = b.get(m.id);
               const kul = Number(x?.limit_kullanimi ?? 0);
@@ -34,6 +45,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
                   <td className="sag">{eur(x?.kalan_borc_eur)}</td>
                   <td className="sag">{x?.konsinye_adet ?? 0} ad · {eur(x?.konsinye_deger_eur)}</td>
                   <td className="sag">{eur(x?.risk_eur)} / {eur(m.konsinye_limit_eur)} {kul >= 0.9 && <Rozet ton="hata">{yuzde(kul)}</Rozet>}</td>
+                  {yonetici && <td className="text-sm">{m.tip !== "bayi" ? "" : giris.get(m.id) ?? <Rozet ton="uyari">Yok</Rozet>}</td>}
                 </tr>
               );
             })}</tbody>
@@ -53,9 +65,25 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
               <Alan etiket="Konsinye/veresiye limiti (€)"><input name="limit" className="girdi" inputMode="decimal" defaultValue="1000" /></Alan>
               <Alan etiket="Vade (gün)"><input name="vade_gun" className="girdi" inputMode="numeric" defaultValue="0" /></Alan>
               <Alan etiket="Not" className="col-span-2"><input name="notlar" className="girdi" /></Alan>
+              <p className="alt-metin col-span-2 mt-2">Bayi paneli girişi (isteğe bağlı — bayi kendi panelinden sipariş verir, bakiyesini görür):</p>
+              <Alan etiket="Bayinin e-postası"><input name="email" type="email" className="girdi" autoComplete="off" /></Alan>
+              <Alan etiket="Geçici şifre (en az 10 karakter)"><input name="sifre" className="girdi" minLength={10} autoComplete="new-password" /></Alan>
+              <Alan etiket="Panel dili"><select name="dil" className="girdi"><option value="sq">Arnavutça</option><option value="tr">Türkçe</option></select></Alan>
               <div className="col-span-2"><button className="btn">Kaydet</button></div>
             </form>
           </Acilir>
+          {girissizBayiler.length > 0 && (
+            <Acilir baslik={`Bayiye panel girişi aç (${girissizBayiler.length} bayide yok)`}>
+              <form action={bayiGirisiAc} className="grid grid-cols-2 gap-2">
+                <Alan etiket="Bayi" className="col-span-2"><select name="musteri_id" className="girdi" required><option value="">— seçin —</option>{girissizBayiler.map((m) => <option key={m.id} value={m.id}>{m.ad}</option>)}</select></Alan>
+                <Alan etiket="Kişinin adı"><input name="ad_kisi" className="girdi" /></Alan>
+                <Alan etiket="E-posta"><input name="email" type="email" className="girdi" required autoComplete="off" /></Alan>
+                <Alan etiket="Geçici şifre (en az 10 karakter)"><input name="sifre" className="girdi" required minLength={10} autoComplete="new-password" /></Alan>
+                <Alan etiket="Panel dili"><select name="dil" className="girdi"><option value="sq">Arnavutça</option><option value="tr">Türkçe</option></select></Alan>
+                <div className="col-span-2"><button className="btn">Girişi aç</button></div>
+              </form>
+            </Acilir>
+          )}
           <Acilir baslik="+ Tahsilat gir">
             <form action={tahsilatGir} className="grid grid-cols-2 gap-2">
               <Alan etiket="Müşteri / bayi" className="col-span-2"><select name="musteri_id" className="girdi" required><option value="">— seçin —</option>{(musteriler ?? []).map((m) => <option key={m.id} value={m.id}>{m.ad} (borç {eur(b.get(m.id)?.kalan_borc_eur)})</option>)}</select></Alan>
