@@ -146,7 +146,9 @@ def zemin(boyut, vurgu):
     return t
 
 
-def fiyat_rozeti(t: Image.Image, merkez, fiyat: float, eski: float | None, vurgu, olcek=1.0):
+def fiyat_rozeti(t: Image.Image, merkez, fiyat: float | None, eski: float | None, vurgu, olcek=1.0):
+    if fiyat is None:  # fiyat henüz girilmedi: rozet çizilmez
+        return
     d = ImageDraw.Draw(t)
     f = font("kalin", int(64 * olcek))
     yazi = fiyat_yaz(fiyat)
@@ -227,10 +229,32 @@ def katalog(urun):
     return t.convert("RGB")
 
 
-def uret(foto: Path, cikti: Path, ad: str, fiyat: float, eski=None, bant_metin="", marka="Moto ERP", alt="", renk_hex="#e4572e"):
+def cerceveli(ham: Image.Image) -> Image.Image:
+    """Zemin temizlenemezse: fotoğrafın kendisi, en fazla 4:3 oranına kırpılmış, köşeleri yuvarlatılmış."""
+    img = ImageOps.exif_transpose(ham).convert("RGB")
+    w, h = img.size
+    if w > h * 4 / 3:
+        yeni = int(h * 4 / 3); img = img.crop(((w - yeni) // 2, 0, (w + yeni) // 2, h))
+    elif h > w * 4 / 3:
+        yeni = int(w * 4 / 3); img = img.crop((0, (h - yeni) // 2, w, (h + yeni) // 2))
+    img.thumbnail((1400, 1400), Image.LANCZOS)
+    maske = Image.new("L", img.size, 0)
+    ImageDraw.Draw(maske).rounded_rectangle((0, 0, img.width - 1, img.height - 1), radius=max(12, img.width // 25), fill=255)
+    sonuc = img.convert("RGBA")
+    sonuc.putalpha(maske)
+    return sonuc
+
+
+def uret(foto: Path, cikti: Path, ad: str, fiyat: float | None, eski=None, bant_metin="", marka="Moto ERP", alt="", renk_hex="#e4572e"):
     vurgu = renk(renk_hex)
     with Image.open(foto) as ham:
-        urun = zemin_temizle(ham)
+        try:
+            urun = zemin_temizle(ham)
+        except Durdur as e:
+            if "nesne bulunamadı" in str(e):
+                raise
+            print(f"UYARI: {e} Fotoğraf zemini temizlenmeden, çerçeveli kullanıldı.", file=sys.stderr)
+            urun = cerceveli(ham)
     cikti.mkdir(parents=True, exist_ok=True)
     dosyalar = {}
     yol = cikti / "temiz.png"; urun.save(yol); dosyalar["temiz"] = str(yol)
@@ -244,7 +268,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Beyaz zemin ürün fotoğrafından mock-up üretir")
     p.add_argument("--foto", required=True)
     p.add_argument("--ad", required=True, help="Görselde yazacak ürün adı (genelde Arnavutça)")
-    p.add_argument("--fiyat", required=True, type=float)
+    p.add_argument("--fiyat", type=float, help="Yoksa fiyat rozeti çizilmez")
     p.add_argument("--eski-fiyat", type=float)
     p.add_argument("--bant", default="", help="Köşe bandı: ör. 'E RE' (yeni), '-20%'")
     p.add_argument("--marka", default="Moto ERP")

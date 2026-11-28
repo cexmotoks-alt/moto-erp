@@ -461,14 +461,13 @@ async function mockupBekleyenler() {
     .filter((u) => u.ana && (!son.has(u.id) || Date.parse(son.get(u.id)!) < Date.parse(u.ana.olusturma)));
 }
 
-komut("mockup-otomatik", "Görsel", "mockup-otomatik — yeni fotoğrafı olan her ürüne mock-up üretir, onaya koyar (fiyatı olmayanı atlar). Otomatik iş bunu çalıştırır.", async () => {
+komut("mockup-otomatik", "Görsel", "mockup-otomatik — yeni fotoğrafı olan her ürüne mock-up üretir, onaya koyar (fiyat yoksa fiyatsız yapar). Otomatik iş bunu çalıştırır.", async () => {
   const bekleyen = await mockupBekleyenler();
   const sonuclar: { urun: string; durum: string }[] = [];
   for (const u of bekleyen) {
-    if (u.liste_fiyat_eur === null) { sonuclar.push({ urun: u.kod, durum: "atlandı: liste fiyatı yok (fiyat girilince bir sonraki turda yapılır)" }); continue; }
     try {
       const y = await mockupUret(u);
-      sonuclar.push({ urun: u.kod, durum: `${y.length} mock-up onaya kondu` });
+      sonuclar.push({ urun: u.kod, durum: `${y.length} mock-up onaya kondu${u.liste_fiyat_eur === null ? " (fiyat yok, fiyatsız yapıldı)" : ""}` });
     } catch (e) {
       sonuclar.push({ urun: u.kod, durum: `hata: ${(e as Error).message}` });
     }
@@ -477,9 +476,21 @@ komut("mockup-otomatik", "Görsel", "mockup-otomatik — yeni fotoğrafı olan h
   if (sonuclar.some((s) => s.durum.startsWith("hata"))) process.exitCode = 1;
 });
 
+komut("zincir-bekleyen", "Pazarlama", "zincir-bekleyen — mock-up'ı onaylanmış ama henüz içerik/ilan hazırlanmamış ürünler (otomatik pazarlama zinciri bunları işler)", async () => {
+  const onayli = await sorgu(db().from("onay_kuyrugu").select("kaynak_id").eq("tur", "gorsel").eq("kaynak_tablo", "medya").eq("durum", "onaylandi"));
+  const ids = (onayli as { kaynak_id: string }[]).map((x) => x.kaynak_id);
+  if (!ids.length) return cikti({ urunler: [] }, "Zincir bekleyen ürün yok");
+  const md = await sorgu(db().from("medya").select("urun_id").in("id", ids).eq("tur", "mockup"));
+  const urunIds = [...new Set((md as { urun_id: string }[]).map((m) => m.urun_id))];
+  const icerik = await sorgu(db().from("icerikler").select("urun_id").in("urun_id", urunIds));
+  const yapilmis = new Set((icerik as { urun_id: string }[]).map((x) => x.urun_id));
+  const bekleyen = urunIds.filter((id) => !yapilmis.has(id));
+  const ur = bekleyen.length ? await sorgu(db().from("urunler").select("kod, ad_tr, liste_fiyat_eur").in("id", bekleyen)) : [];
+  cikti({ urunler: ur }, ur.length ? (ur as { kod: string; ad_tr: string; liste_fiyat_eur: number | null }[]).map((u) => `${u.kod} ${u.ad_tr} · fiyat: ${eur(u.liste_fiyat_eur)}`).join("\n") : "Zincir bekleyen ürün yok");
+});
+
 async function mockupUret(u: Awaited<ReturnType<typeof urunBul>>, a: Argumanlar = { komut: "", konum: [], secenek: {} }) {
   const fiyat = a.secenek["fiyat"] ? sayiAl(a, "fiyat") : u.liste_fiyat_eur;
-  if (fiyat === null) throw new OpsHatasi(`${u.kod}: liste fiyatı yok — önce fiyat girilmeli`);
   const m = await sorgu(db().from("urunler").select("medya:medya!urunler_ana_gorsel_fk(yol)").eq("id", u.id).single());
   const yol = (m.medya as { yol: string } | null)?.yol;
   if (!yol) throw new OpsHatasi(`${u.kod}: fotoğraf yok. Kullanıcıdan beyaz zeminli fotoğraf isteyin (ürün sayfasından yüklenir).`);
@@ -491,7 +502,7 @@ async function mockupUret(u: Awaited<ReturnType<typeof urunBul>>, a: Argumanlar 
   writeFileSync(ham, Buffer.from(await data.arrayBuffer()));
   const marka = (await sorgu(db().from("ayarlar").select("deger").eq("anahtar", "marka").maybeSingle()))?.deger ?? {};
   const { execFileSync } = await import("node:child_process");
-  const argv = ["gorsel/mockup.py", "--foto", ham, "--ad", u.ad_sq || u.ad_tr, "--fiyat", String(fiyat), "--cikti", klasor,
+  const argv = ["gorsel/mockup.py", "--foto", ham, "--ad", u.ad_sq || u.ad_tr, ...(fiyat === null ? [] : ["--fiyat", String(fiyat)]), "--cikti", klasor,
     "--marka", marka.ad ?? "Moto ERP", "--alt", marka.slogan_sq ?? "", "--renk", marka.renk ?? "#e4572e"];
   if (tek(a, "bant", false)) argv.push("--bant", tek(a, "bant"));
   if (a.secenek["eski-fiyat"]) argv.push("--eski-fiyat", String(sayiAl(a, "eski-fiyat")));

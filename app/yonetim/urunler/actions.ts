@@ -74,7 +74,7 @@ export async function gorselYukle(f: FormData) {
     const { data: u } = await db.from("urunler").select("ana_gorsel_id").eq("id", id).single();
     if (!u?.ana_gorsel_id) await tabloYaz("urunler", "update", { ana_gorsel_id: medyaId }, id);
     if (await mockupIsiniBaslat()) return "Fotoğraf yüklendi. Mock-up'lar birkaç dakika içinde Onay ekranına düşecek.";
-    return "Fotoğraf yüklendi. Mock-up'lar bir sonraki otomatik turda (en geç 1 saat) Onay ekranına düşecek.";
+    return "Fotoğraf yüklendi. Mock-up'lar bir sonraki otomatik turda Onay ekranına düşecek.";
   });
 }
 

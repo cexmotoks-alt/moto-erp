@@ -64,11 +64,18 @@ class Mockup(unittest.TestCase):
         with Image.open(r["katalog"]) as im:  # Meta kuralı: kenarlar düz beyaz
             self.assertEqual(im.getpixel((5, 5)), (255, 255, 255))
 
-    def test_beyaz_olmayan_zemin_durdurur(self):
+    def test_beyaz_olmayan_zemin_cerceveli_kullanilir(self):
         koyu = self.d / "koyu.jpg"
         Image.new("RGB", (800, 800), (60, 60, 60)).save(koyu)
-        with self.assertRaises(mockup.Durdur):
-            mockup.uret(koyu, self.d / "x", "a", 1)
+        r = mockup.uret(koyu, self.d / "x", "a", 1)
+        self.assertEqual(set(r), {"temiz", "instagram_post", "instagram_story", "katalog"})
+
+    def test_fiyatsiz_mockup_uretilir(self):
+        koyu = self.d / "koyu2.jpg"
+        Image.new("RGB", (800, 600), (60, 60, 60)).save(koyu)
+        r = mockup.uret(koyu, self.d / "y", "a", None)
+        with Image.open(r["instagram_post"]) as im:
+            self.assertEqual(im.size, (1080, 1080))
 
     def test_bos_fotograf_durdurur(self):
         bos = self.d / "bos.jpg"
