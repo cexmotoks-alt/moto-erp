@@ -80,3 +80,10 @@ a { color: inherit; }
 
 details > summary { cursor: pointer; list-style: none; }
 details > summary::-webkit-details-marker { display: none; }
+
+/* Telefon: kartlar ekrandan taşmasın, geniş tablolar kart içinde yana kaysın */
+.kart { min-width: 0; overflow-x: auto; }
+.grid > *, main > * { min-width: 0; }
+.alt-metin { overflow-wrap: anywhere; }
+/* iPhone'da 16 px'ten küçük kutuya dokununca sayfa büyüyor; telefonda 16 px yap */
+@media (max-width: 767px) { .girdi { font-size: 16px; } }

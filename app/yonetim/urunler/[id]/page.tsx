@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Alan, Baglanti, Bildirim, Baslik, Bos, Istatistik, Kart, Rozet } from "@/components/ui";
 import { eur, tarih, yuzde } from "@/lib/bicim";
 import { Kategori, kategoriAgaci } from "@/lib/kategori";
+import { GorselYukle } from "@/components/gorsel-yukle";
 import { profilAl } from "@/lib/oturum";
 import { medyaUrl, supabase } from "@/lib/supabase/sunucu";
 import { acilisStoguGir, aktiflikDegistir, anaGorselYap, gorselYukle, urunGuncelle, uyumKaydet } from "../actions";
@@ -76,13 +77,7 @@ export default async function UrunDetay({ params, searchParams }: { params: Prom
 
         <Kart baslik="Görseller">
           {yonetici && (
-            <form action={gorselYukle} className="mb-4 flex flex-col gap-2">
-              <input type="hidden" name="id" value={u.id} />
-              <Alan etiket="Beyaz zeminde çekilmiş ürün fotoğrafı (JPG/PNG/WEBP)">
-                <input type="file" name="dosya" accept="image/jpeg,image/png,image/webp" capture="environment" className="girdi" required />
-              </Alan>
-              <button className="btn">Fotoğraf yükle</button>
-            </form>
+            <GorselYukle urunId={u.id} eylem={gorselYukle} />
           )}
           {(medya ?? []).length === 0 ? <Bos>Görsel yok.</Bos> : (
             <div className="grid grid-cols-3 gap-2">
