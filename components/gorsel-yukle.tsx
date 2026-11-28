@@ -35,50 +35,58 @@ async function kucult(dosya: File): Promise<File> {
   }
 }
 
-export function GorselYukle({ urunId, eylem }: { urunId: string; eylem: (f: FormData) => Promise<void> }) {
+/** Seçilen fotoğrafı gönderilebilir hâle getirir: küçültülmüş JPEG ya da hata metni. */
+async function hazirla(secilen: File): Promise<{ dosya: File } | { hata: string }> {
+  let dosya: File;
+  try {
+    dosya = await kucult(secilen);
+  } catch {
+    // Tarayıcı açamadıysa (ör. bazı telefonlarda HEIC) ve dosya zaten uygunsa olduğu gibi gönder.
+    if (DOGRUDAN_TURLER.includes(secilen.type) && secilen.size <= SUNUCU_SINIRI) dosya = secilen;
+    else return { hata: "Bu fotoğraf açılamadı. Telefon kamerasının ayarlarından biçimi 'En uyumlu / JPG' yapıp tekrar çekin ya da ekran görüntüsünü yükleyin." };
+  }
+  if (dosya.size > SUNUCU_SINIRI) return { hata: "Fotoğraf hâlâ çok büyük. Başka bir fotoğraf deneyin." };
+  return { dosya };
+}
+
+/** İçinde isteğe bağlı name="dosya" fotoğraf alanı olan form: fotoğrafı göndermeden önce küçültür. */
+export function FotoluForm({ eylem, className, dugme, children }: { eylem: (f: FormData) => Promise<void>; className?: string; dugme: string; children: React.ReactNode }) {
   const [hata, setHata] = useState("");
-  const [durum, setDurum] = useState("");
+  const [hazirlaniyor, setHazirlaniyor] = useState(false);
   const [bekliyor, gecis] = useTransition();
 
   async function gonder(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setHata("");
-    const secilen = (e.currentTarget.elements.namedItem("dosya") as HTMLInputElement).files?.[0];
-    if (!secilen) return setHata("Fotoğraf seçin");
-    setDurum("Fotoğraf hazırlanıyor…");
-    let dosya: File;
-    try {
-      dosya = await kucult(secilen);
-    } catch {
-      // Tarayıcı açamadıysa (ör. bazı telefonlarda HEIC) ve dosya zaten uygunsa olduğu gibi gönder.
-      if (DOGRUDAN_TURLER.includes(secilen.type) && secilen.size <= SUNUCU_SINIRI) dosya = secilen;
-      else {
-        setDurum("");
-        return setHata("Bu fotoğraf açılamadı. Telefon kamerasının ayarlarından biçimi 'En uyumlu / JPG' yapıp tekrar çekin ya da ekran görüntüsünü yükleyin.");
-      }
-    }
-    if (dosya.size > SUNUCU_SINIRI) {
-      setDurum("");
-      return setHata("Fotoğraf hâlâ çok büyük. Başka bir fotoğraf deneyin.");
-    }
-    const f = new FormData();
-    f.set("id", urunId);
-    f.set("dosya", dosya);
-    setDurum("Yükleniyor…");
-    gecis(async () => {
-      await eylem(f); // başarı/hata mesajıyla sayfaya geri döner
-    });
+    const f = new FormData(e.currentTarget);
+    const secilen = f.get("dosya");
+    if (secilen instanceof File && secilen.size > 0) {
+      setHazirlaniyor(true);
+      const r = await hazirla(secilen);
+      setHazirlaniyor(false);
+      if ("hata" in r) return setHata(r.hata);
+      f.set("dosya", r.dosya);
+    } else f.delete("dosya");
+    gecis(async () => { await eylem(f); });
   }
 
-  const mesgul = bekliyor || durum === "Fotoğraf hazırlanıyor…";
   return (
-    <form onSubmit={gonder} className="mb-4 flex flex-col gap-2">
+    <form onSubmit={gonder} className={className}>
+      {children}
+      {hata && <div role="alert" className="bildirim bildirim-hata md:col-span-3">{hata}</div>}
+      <div className="md:col-span-3"><button className="btn" disabled={hazirlaniyor || bekliyor}>{hazirlaniyor ? "Fotoğraf hazırlanıyor…" : bekliyor ? "Kaydediliyor…" : dugme}</button></div>
+    </form>
+  );
+}
+
+export function GorselYukle({ urunId, eylem }: { urunId: string; eylem: (f: FormData) => Promise<void> }) {
+  return (
+    <FotoluForm eylem={eylem} className="mb-4 flex flex-col gap-2" dugme="Fotoğraf yükle">
+      <input type="hidden" name="id" value={urunId} />
       <label className="alan">
         <span>Beyaz zeminde çekilmiş ürün fotoğrafı</span>
-        <input type="file" name="dosya" accept="image/*" className="girdi" required onChange={() => { setHata(""); setDurum(""); }} />
+        <input type="file" name="dosya" accept="image/*" className="girdi" required />
       </label>
-      {hata && <div role="alert" className="bildirim bildirim-hata">{hata}</div>}
-      <button className="btn" disabled={mesgul}>{mesgul ? durum || "Yükleniyor…" : "Fotoğraf yükle"}</button>
-    </form>
+    </FotoluForm>
   );
 }

@@ -25,7 +25,13 @@ export async function urunEkle(f: FormData) {
   let id = "";
   await calistir("/yonetim/urunler", async () => {
     id = await tabloYaz("urunler", "insert", urunVerisi(f));
-    return "Ürün eklendi. Satışa açmak için görsel yükleyin ve liste fiyatı girin.";
+    const dosya = f.get("dosya");
+    if (!(dosya instanceof File) || dosya.size === 0) return "Ürün eklendi. Satışa açmak için fotoğraf yükleyin ve liste fiyatı girin.";
+    try {
+      return `Ürün eklendi. ${await fotoKaydet(id, dosya)}`;
+    } catch (e) {
+      return `Ürün eklendi ama fotoğraf yüklenemedi (${(e as Error).message}). Aşağıdan tekrar yükleyin.`;
+    }
   }, () => `/yonetim/urunler/${id}`);
 }
 
@@ -63,6 +69,12 @@ export async function gorselYukle(f: FormData) {
   await calistir(`/yonetim/urunler/${id}`, async () => {
     const dosya = f.get("dosya");
     if (!(dosya instanceof File) || dosya.size === 0) throw new Error("Fotoğraf seçin");
+    return fotoKaydet(id, dosya);
+  });
+}
+
+async function fotoKaydet(id: string, dosya: File): Promise<string> {
+  {
     const uz = UZANTI[dosya.type];
     if (!uz) throw new Error("Sadece JPG, PNG veya WEBP yüklenebilir");
     if (dosya.size > 15 * 1024 * 1024) throw new Error("Fotoğraf 15 MB'tan büyük olamaz");
@@ -75,7 +87,7 @@ export async function gorselYukle(f: FormData) {
     if (!u?.ana_gorsel_id) await tabloYaz("urunler", "update", { ana_gorsel_id: medyaId }, id);
     if (await mockupIsiniBaslat()) return "Fotoğraf yüklendi. Mock-up'lar birkaç dakika içinde Onay ekranına düşecek.";
     return "Fotoğraf yüklendi. Mock-up'lar bir sonraki otomatik turda Onay ekranına düşecek.";
-  });
+  }
 }
 
 export async function anaGorselYap(f: FormData) {

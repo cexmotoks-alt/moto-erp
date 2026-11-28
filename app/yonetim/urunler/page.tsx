@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Acilir, Alan, Bildirim, Baslik, Bos, Kart, Rozet } from "@/components/ui";
+import { FotoluForm } from "@/components/gorsel-yukle";
 import { eur } from "@/lib/bicim";
 import { Kategori, kategoriAgaci } from "@/lib/kategori";
 import { profilAl } from "@/lib/oturum";
@@ -40,7 +41,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
 
       {p.rol === "yonetici" && (
         <Acilir baslik="+ Yeni ürün">
-          <form action={urunEkle} className="grid gap-3 md:grid-cols-3">
+          <FotoluForm eylem={urunEkle} className="grid gap-3 md:grid-cols-3" dugme="Ürünü kaydet">
             <Alan etiket="Ürün kodu (boş bırakılırsa otomatik)"><input name="kod" className="girdi" placeholder="ör. YP-001" /></Alan>
             <Alan etiket="Ad (Türkçe)" className="md:col-span-2"><input name="ad_tr" className="girdi" required placeholder="ör. Kayış GY6 150" /></Alan>
             <Alan etiket="Ad (Arnavutça)"><input name="ad_sq" className="girdi" placeholder="ör. Rrip GY6 150" /></Alan>
@@ -52,8 +53,8 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
             <Alan etiket="Minimum stok"><input name="min_stok" className="girdi" inputMode="numeric" defaultValue={5} /></Alan>
             <Alan etiket="Açıklama (Türkçe)" className="md:col-span-3"><textarea name="aciklama_tr" className="girdi" rows={2} placeholder="Ölçü, uyumlu motor tipi, malzeme…" /></Alan>
             <Alan etiket="Açıklama (Arnavutça)" className="md:col-span-3"><textarea name="aciklama_sq" className="girdi" rows={2} /></Alan>
-            <div className="md:col-span-3"><button className="btn">Ürünü kaydet</button></div>
-          </form>
+            <Alan etiket="Ürün fotoğrafı (isteğe bağlı, beyaz zemin en iyisi)" className="md:col-span-3"><input type="file" name="dosya" accept="image/*" className="girdi" /></Alan>
+          </FotoluForm>
         </Acilir>
       )}
 
