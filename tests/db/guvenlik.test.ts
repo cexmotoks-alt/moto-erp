@@ -1,0 +1,85 @@
+import { afterAll, describe, expect, it } from "vitest";
+import { havuz, islemde, kur } from "./yardimci";
+
+afterAll(() => havuz.end());
+
+describe("Roller ve gizlilik", () => {
+  it("ortak her şeyi okur ama hiçbir şey yazamaz", () => islemde(async (b) => {
+    const k = await kur(b);
+    await k.urun("Kask");
+    expect((await b.olarak("ortak", k.ortak, `select * from urunler`)).length).toBe(1);
+    expect((await b.olarak("ortak", k.ortak, `select * from stok_durumu`)).length).toBe(1);
+    expect(await b.olarak("ortak", k.ortak, `update urunler set liste_fiyat_eur = 1 returning id`)).toEqual([]);
+    await expect(b.olarak("ortak", k.ortak, `insert into kategoriler (ad_tr) values ('x')`)).rejects.toThrow(/row-level security/);
+    await expect(b.olarak("ortak", k.ortak, `select acilis_stogu((select id from urunler limit 1), 5, 1)`)).rejects.toThrow(/YETKİ YOK/);
+  }));
+
+  it("ortak tedarikçi bilgisini göremez", () => islemde(async (b) => {
+    const k = await kur(b);
+    expect(await b.olarak("ortak", k.ortak, `select * from tedarikciler`)).toEqual([]);
+    expect(await b.olarak("ortak", k.ortak, `select * from teklifler`)).toEqual([]);
+    expect((await b.olarak("yonetici", k.yonetici, `select * from tedarikciler`)).length).toBe(1);
+  }));
+
+  it("bayi tablolara doğrudan erişemez (maliyet, tedarikçi, diğer bayiler görünmez)", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Elcik");
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 10, 16)`, [u]);
+    for (const t of ["urunler", "partiler", "tedarikciler", "musteriler", "stok_durumu", "satis_detay", "musteri_bakiyeleri", "kasa_hareketleri"]) {
+      expect(await b.olarak("bayi", k.bayi, `select * from ${t}`), t).toEqual([]);
+    }
+  }));
+
+  it("bayi katalogda kendi fiyatını ve stok durumunu görür, maliyeti görmez", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Elcik", 30);
+    await k.urun("Taslak", 10, false); // aktif değil → katalogda yok
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 10, 16)`, [u]);
+    const kat = await b.olarak("bayi", k.bayi, `select * from bayi_katalog()`);
+    expect(kat.length).toBe(1);
+    expect(Number(kat[0].bayi_fiyat_eur)).toBe(24); // %20 indirim
+    expect(kat[0].stok_durumu).toBe("var");
+    expect(JSON.stringify(kat)).not.toMatch(/maliyet|16\.0/);
+  }));
+
+  it("bayi sipariş verir → onay kuyruğuna düşer → yönetici onaylar → konsinye stok bayiye geçer", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Buf", 5);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 30, 1.2)`, [u]);
+    const [{ kod }] = await b.olarak("bayi", k.bayi, `select bayi_siparis_ver($1::jsonb) as kod`, [JSON.stringify([{ urun_id: u, adet: 10, birim_fiyat_eur: 0.01 }])]);
+    expect(kod).toMatch(/^BSP-/);
+    const q = await b.tek(`select * from onay_kuyrugu where tur = 'bayi_siparisi'`);
+    expect(q.durum).toBe("beklemede");
+    const sip = await b.olarak("bayi", k.bayi, `select bayi_siparislerim() as s`);
+    expect(Number(sip[0].s[0].toplam_eur)).toBe(40); // fiyatı bayi değil sistem belirler: 10 × 4 €
+    await expect(b.olarak("bayi", k.bayi, `select onay_karar($1, true)`, [q.id])).rejects.toThrow(/YETKİ YOK/);
+    await b.olarak("yonetici", k.yonetici, `select onay_karar($1, true)`, [q.id]);
+    const bak = await b.olarak("bayi", k.bayi, `select bayi_bakiyem() as b`);
+    expect(bak[0].b.konsinye_adet).toBe(10);
+    expect((await b.tek(`select durum from onay_kuyrugu where id = $1`, [q.id])).durum).toBe("onaylandi");
+  }));
+
+  it("bayi başka bayinin bakiyesini/siparişini göremez", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Buf", 5);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 30, 1.2)`, [u]);
+    await b.olarak("yonetici", k.yonetici, `select konsinye_gonder($1, $2::jsonb)`, [k.digerBayiMusteri, JSON.stringify([{ urun_id: u, adet: 5 }])]);
+    const bak = await b.olarak("bayi", k.bayi, `select bayi_bakiyem() as b`);
+    expect(bak[0].b.konsinye_adet).toBe(0);
+    expect(bak[0].b.musteri.ad).toBe("Demo Bayi");
+  }));
+
+  it("rolü atanmamış yeni kullanıcı hiçbir şey göremez", () => islemde(async (b) => {
+    const k = await kur(b);
+    await k.urun("Kask");
+    const yeni = (await b.tek(`insert into auth.users (email) values ('yabanci@test.local') returning id`)).id;
+    expect(await b.olarak("ortak", yeni, `select * from urunler`)).toEqual([]);
+    await expect(b.olarak("ortak", yeni, `select * from bayi_katalog()`)).rejects.toThrow(/YETKİ YOK/);
+  }));
+
+  it("anonim kullanıcı hiçbir şeye erişemez", () => islemde(async (b) => {
+    await kur(b);
+    await expect(b.olarak("anonim", null, `select * from urunler`)).rejects.toThrow(/permission denied/);
+    await expect(b.olarak("anonim", null, `select * from bayi_katalog()`)).rejects.toThrow(/permission denied/);
+  }));
+});
