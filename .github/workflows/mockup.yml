@@ -1,0 +1,27 @@
+name: mockup
+# Yeni fotoğraf yüklenen ürünlere mock-up üretir ve Onay ekranına koyar (yapay zekâ yok, ücretsiz).
+# Panel fotoğraf yüklenince bu işi hemen başlatır; ayrıca saatte bir kaçanları toplar.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 * * * *"
+concurrency: { group: mockup, cancel-in-progress: false }
+jobs:
+  mockup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: pip install pillow
+      - name: Mock-up üret
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY gizli değerleri GitHub'a eklenmemiş"; exit 0
+          fi
+          npm run -s ops -- mockup-otomatik

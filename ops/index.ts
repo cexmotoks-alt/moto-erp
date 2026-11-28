@@ -437,6 +437,37 @@ komut("medya-ekle", "Görsel", "medya-ekle --urun KOD --dosya yol.png --tur mock
 
 komut("mockup", "Görsel", "mockup <KOD> [--bant \"E RE\"] [--eski-fiyat ..] [--fiyat ..] — fotoğraftan kanal mock-up'ları üretir, yükler, onaya koyar (LLM kullanmaz, ücretsiz)", async (a) => {
   const u = await urunBul(a.konum[0] ?? tek(a, "urun"));
+  const yuklenen = await mockupUret(u, a);
+  cikti({ urun: u.kod, yuklenen }, `${u.kod}: ${yuklenen.length} mock-up üretildi ve onaya kondu\n${yuklenen.map((y) => `  ${y.kanal}: ${y.dosya}`).join("\n")}\nStüdyo denetçisi bu dosyalara bakmalı (ürün düzgün kesilmiş mi, yazı ve fiyat doğru mu).`);
+});
+
+/** Ana fotoğrafı son mock-up'tan yeni olan (ya da hiç mock-up'ı olmayan) ürünler. */
+async function mockupBekleyenler() {
+  const urunler = await sorgu(db().from("urunler").select("id, kod, ad_tr, ad_sq, aktif, liste_fiyat_eur, kategori_id, ana:medya!urunler_ana_gorsel_fk(olusturma)").not("ana_gorsel_id", "is", null));
+  const mock = await sorgu(db().from("medya").select("urun_id, olusturma").eq("tur", "mockup"));
+  const son = new Map<string, string>();
+  for (const m of mock as { urun_id: string; olusturma: string }[]) if (!son.has(m.urun_id) || son.get(m.urun_id)! < m.olusturma) son.set(m.urun_id, m.olusturma);
+  return (urunler as (Awaited<ReturnType<typeof urunBul>> & { ana: { olusturma: string } | null })[])
+    .filter((u) => u.ana && (!son.has(u.id) || Date.parse(son.get(u.id)!) < Date.parse(u.ana.olusturma)));
+}
+
+komut("mockup-otomatik", "Görsel", "mockup-otomatik — yeni fotoğrafı olan her ürüne mock-up üretir, onaya koyar (fiyatı olmayanı atlar). Otomatik iş bunu çalıştırır.", async () => {
+  const bekleyen = await mockupBekleyenler();
+  const sonuclar: { urun: string; durum: string }[] = [];
+  for (const u of bekleyen) {
+    if (u.liste_fiyat_eur === null) { sonuclar.push({ urun: u.kod, durum: "atlandı: liste fiyatı yok (fiyat girilince bir sonraki turda yapılır)" }); continue; }
+    try {
+      const y = await mockupUret(u);
+      sonuclar.push({ urun: u.kod, durum: `${y.length} mock-up onaya kondu` });
+    } catch (e) {
+      sonuclar.push({ urun: u.kod, durum: `hata: ${(e as Error).message}` });
+    }
+  }
+  cikti({ sonuclar }, sonuclar.length ? sonuclar.map((s) => `${s.urun}: ${s.durum}`).join("\n") : "Mock-up bekleyen ürün yok");
+  if (sonuclar.some((s) => s.durum.startsWith("hata"))) process.exitCode = 1;
+});
+
+async function mockupUret(u: Awaited<ReturnType<typeof urunBul>>, a: Argumanlar = { komut: "", konum: [], secenek: {} }) {
   const fiyat = a.secenek["fiyat"] ? sayiAl(a, "fiyat") : u.liste_fiyat_eur;
   if (fiyat === null) throw new OpsHatasi(`${u.kod}: liste fiyatı yok — önce fiyat girilmeli`);
   const m = await sorgu(db().from("urunler").select("medya:medya!urunler_ana_gorsel_fk(yol)").eq("id", u.id).single());
@@ -472,8 +503,8 @@ komut("mockup", "Görsel", "mockup <KOD> [--bant \"E RE\"] [--eski-fiyat ..] [--
     const onayId = await kuyrugaEkle({ tur: "gorsel", baslik: `${u.kod} ${u.ad_tr}: mock-up (${kanal})`, ozet: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/medya/${hedef}`, kaynak_tablo: "medya", kaynak_id: md.id, departman: "gorsel", olusturan: "gorsel-ajans" });
     yuklenen.push({ kanal, dosya, onay_id: onayId });
   }
-  cikti({ urun: u.kod, yuklenen }, `${u.kod}: ${yuklenen.length} mock-up üretildi ve onaya kondu\n${yuklenen.map((y) => `  ${y.kanal}: ${y.dosya}`).join("\n")}\nStüdyo denetçisi bu dosyalara bakmalı (ürün düzgün kesilmiş mi, yazı ve fiyat doğru mu).`);
-});
+  return yuklenen;
+}
 
 // ===== Dijital Pazarlama / Reklam ve İçerik =====
 komut("kampanya-ekle", "Pazarlama", "kampanya-ekle --ad .. --amac .. --urun KOD [--urun KOD] [--kanal instagram ..] [--hedef ..] [--baslangic ..] [--bitis ..] [--butce ..] [--kampanya-fiyati KOD=fiyat]", async (a) => {

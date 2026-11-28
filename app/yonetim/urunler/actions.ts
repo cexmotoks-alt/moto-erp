@@ -3,6 +3,7 @@ import { calistir, rpc, tabloYaz } from "@/lib/aksiyon";
 import { formMetin, formSayi } from "@/lib/bicim";
 import { yoneticiSart } from "@/lib/oturum";
 import { supabase } from "@/lib/supabase/sunucu";
+import { mockupIsiniBaslat } from "@/lib/mockup-tetik";
 
 function urunVerisi(f: FormData) {
   const fiyat = formMetin(f, "liste_fiyat_eur");
@@ -72,7 +73,8 @@ export async function gorselYukle(f: FormData) {
     const medyaId = await tabloYaz("medya", "insert", { urun_id: id, tur: "ham", yol, onayli: true });
     const { data: u } = await db.from("urunler").select("ana_gorsel_id").eq("id", id).single();
     if (!u?.ana_gorsel_id) await tabloYaz("urunler", "update", { ana_gorsel_id: medyaId }, id);
-    return "Fotoğraf yüklendi. Görsel Ajans bu fotoğraftan mock-up üretebilir.";
+    if (await mockupIsiniBaslat()) return "Fotoğraf yüklendi. Mock-up'lar birkaç dakika içinde Onay ekranına düşecek.";
+    return "Fotoğraf yüklendi. Mock-up'lar bir sonraki otomatik turda (en geç 1 saat) Onay ekranına düşecek.";
   });
 }
 
