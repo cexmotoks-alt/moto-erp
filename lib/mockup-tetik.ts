@@ -18,3 +18,32 @@ export async function mockupIsiniBaslat(): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Pazarlama zincirini (mock-up → içerik → ilan; kampanya hariç) bekletmeden başlatır.
+ * Claude'daki "Pazarlama zinciri" görevinin API tetikleyicisini çağırır (deneysel özellik).
+ * Vercel'de şunlar tanımlıysa çalışır, yoksa hiçbir şey yapmaz (görev zaten 2 saatte bir kendi turunu yapar):
+ *   PAZARLAMA_TETIK_URL   = görevin "Fire URL" adresi (https://api.anthropic.com/v1/claude_code/routines/trig_.../fire)
+ *   PAZARLAMA_TETIK_ANAHTAR = o görev için üretilen anahtar (sk-ant-oat01-...)
+ */
+export async function pazarlamaZinciriniBaslat(neden: string): Promise<boolean> {
+  const url = process.env.PAZARLAMA_TETIK_URL;
+  const anahtar = process.env.PAZARLAMA_TETIK_ANAHTAR;
+  if (!url || !anahtar) return false;
+  try {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${anahtar}`,
+        "anthropic-version": "2023-06-01",
+        "anthropic-beta": "experimental-cc-routine-2026-04-01",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ text: neden }),
+      signal: AbortSignal.timeout(8000),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
