@@ -25,17 +25,26 @@ describe("Alım ve mal kabul", () => {
   it("hızlı alım stoğu artırır, nakliye birim maliyete eklenir, kasadan düşer", () => islemde(async (b) => {
     const k = await kur(b);
     const u = await k.urun("Kayış GY6 150");
+    await b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'sermaye', 500, 'EUR', 'Sermaye')`);
     await b.olarak("yonetici", k.yonetici, `select hizli_alim($1, $2, 20, 4, 'EUR', 30)`, [k.tedarikci, u]);
     const s = await stok(b, u);
     expect(s.depo).toBe(20);
     expect(Number(s.ortalama_maliyet_eur)).toBeCloseTo(4 + 30 / 20, 4); // 5,50 €
     const kasa = await b.tek(`select bakiye from kasa_bakiyeleri where para = 'EUR'`);
-    expect(Number(kasa.bakiye)).toBe(-(80 + 30));
+    expect(Number(kasa.bakiye)).toBe(500 - (80 + 30));
+  }));
+
+  it("kasada para yoksa hızlı alım reddedilir, stok girmez", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Para Yok Ürünü");
+    await expect(b.olarak("yonetici", k.yonetici, `select hizli_alim($1, $2, 20, 4, 'EUR', 30)`, [k.tedarikci, u])).rejects.toThrow(/Kasada yeterli EUR yok/);
+    expect((await b.tek(`select count(*)::int as n from stok_hareketleri where urun_id = $1`, [u])).n).toBe(0);
   }));
 
   it("eski sistemle aynı: 10×10 €, 8 geldi, navlun 20 + banka 1 → 15,125 €/ad (KDV hariç)", () => islemde(async (b) => {
     const k = await kur(b);
     const u = await k.urun("Ürün");
+    await b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'sermaye', 100, 'EUR', 'Sermaye')`);
     const sip = (await b.tek(`insert into satin_alma_siparisleri (tedarikci_id) values ($1) returning id`, [k.tedarikci])).id;
     const kalem = (await b.tek(`insert into satin_alma_kalemleri (siparis_id, urun_id, adet, birim_fiyat, para) values ($1, $2, 10, 10, 'EUR') returning id`, [sip, u])).id;
     const [r] = await b.olarak("yonetici", k.yonetici,
@@ -51,6 +60,7 @@ describe("Alım ve mal kabul", () => {
     const k = await kur(b);
     const a = await k.urun("A");
     const bb = await k.urun("B");
+    await b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'sermaye', 100, 'EUR', 'Sermaye')`);
     const svk = (await b.tek(`insert into sevkiyatlar (aciklama) values ('karma') returning id`)).id;
     const siparis = async (u: string, fiyat: number) => {
       const s = (await b.tek(`insert into satin_alma_siparisleri (tedarikci_id, sevkiyat_id) values ($1, $2) returning id`, [k.tedarikci, svk])).id;
@@ -192,10 +202,33 @@ describe("Finans", () => {
 
   it("ödeme kapatılınca kasadan düşer; satış kategorisi elle girilemez", () => islemde(async (b) => {
     const k = await kur(b);
+    await b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'sermaye', 500, 'EUR', 'Sermaye')`);
     const o = (await b.tek(`insert into odemeler (alacakli, tutar, para, vade) values ('Kargo', 230, 'EUR', '2026-12-01') returning id`)).id;
     await b.olarak("yonetici", k.yonetici, `select odeme_yap($1)`, [o]);
-    expect(Number((await b.tek(`select bakiye from kasa_bakiyeleri where para = 'EUR'`)).bakiye)).toBe(-230);
+    expect(Number((await b.tek(`select bakiye from kasa_bakiyeleri where para = 'EUR'`)).bakiye)).toBe(270);
     await expect(b.olarak("yonetici", k.yonetici, `select odeme_yap($1)`, [o])).rejects.toThrow(/zaten ODENDI/);
     await expect(b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'satis', 10, 'EUR', 'x')`)).rejects.toThrow(/kendi ekranından/);
+  }));
+
+  it("kasada yeterli bakiye yoksa bozdurma, çıkış ve ödeme reddedilir (kasa değişmez)", () => islemde(async (b) => {
+    const k = await kur(b);
+    await b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'sermaye', 300, 'EUR', 'Sermaye')`);
+    await expect(b.olarak("yonetici", k.yonetici, `select doviz_bozdur(1000, 'TRY', 55000, '2026-11-29')`)).rejects.toThrow(/Kasada yeterli EUR yok/);
+    await expect(b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('cikis', 'gider', 301, 'EUR', 'x')`)).rejects.toThrow(/Kasada yeterli EUR yok/);
+    await expect(b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('cikis', 'gider', 10, 'TRY', 'x')`)).rejects.toThrow(/Kasada yeterli TRY yok/);
+    const o = (await b.tek(`insert into odemeler (alacakli, tutar, para, vade) values ('Kargo', 400, 'EUR', '2026-12-01') returning id`)).id;
+    await expect(b.olarak("yonetici", k.yonetici, `select odeme_yap($1)`, [o])).rejects.toThrow(/Kasada yeterli EUR yok/);
+    expect(Number((await b.tek(`select bakiye from kasa_bakiyeleri where para = 'EUR'`)).bakiye)).toBe(300);
+    expect((await b.q(`select 1 from kasa_bakiyeleri where para = 'TRY'`)).length).toBe(0);
+    expect((await b.tek(`select count(*)::int as n from kurlar where kaynak = 'bozdurma'`)).n).toBe(0);
+    await b.olarak("yonetici", k.yonetici, `select doviz_bozdur(300, 'TRY', 16500, '2026-11-29')`); // tam bakiye bozdurulabilir
+  }));
+
+  it("kasa defteri her para biriminin akan bakiyesini verir", () => islemde(async (b) => {
+    const k = await kur(b);
+    await b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'sermaye', 1000, 'EUR', 'Sermaye', '2026-11-28')`);
+    await b.olarak("yonetici", k.yonetici, `select doviz_bozdur(400, 'TRY', 22000, '2026-11-29')`);
+    const d = await b.q(`select para, giris, cikis, bakiye from kasa_defteri order by para, tarih, olusturma, id`);
+    expect(d.map((r) => [r.para, Number(r.bakiye)])).toEqual([["EUR", 1000], ["EUR", 600], ["TRY", 22000]]);
   }));
 });

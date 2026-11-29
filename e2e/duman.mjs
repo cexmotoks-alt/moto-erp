@@ -118,10 +118,12 @@ kontrol("dil Türkçeye geçer", (await s.textContent("main")).includes("Konsiny
 await ctx.clearCookies();
 await giris(s, "yonetici@demo.local", "DemoYonetici-2026");
 await s.goto(`${URL}/yonetim/onay`);
-const bayiIs = s.locator("li", { hasText: "Bayi siparişi" });
-kontrol("bayi siparişi yöneticinin onay kuyruğunda", await bayiIs.count() === 1);
+kontrol("bayi siparişi görsellerin olduğu onay kuyruğunda görünmez", await s.locator("li", { hasText: "BSP-" }).count() === 0);
+await s.goto(`${URL}/yonetim/siparis-onay`);
+const bayiIs = s.locator("li", { hasText: "BSP-" });
+kontrol("bayi siparişi Sipariş onay bölümünde", await bayiIs.count() === 1);
 await bayiIs.locator("button[value=onay]").click();
-kontrol("yönetici bayi siparişini onayladı", (await s.textContent(".bildirim-ok") ?? "").includes("Onaylandı"));
+kontrol("yönetici bayi siparişini onayladı", (await s.textContent(".bildirim-ok") ?? "").includes("onaylandı"));
 await ctx.clearCookies();
 await giris(s, "bayi@demo.local", "DemoBayi-2026");
 await s.goto(`${URL}/bayi/siparislerim`);
