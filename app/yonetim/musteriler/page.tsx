@@ -16,19 +16,26 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
   const yonetici = p.rol === "yonetici";
   // Bayi paneli girişleri (e-postalar sadece yöneticiye)
   const giris = new Map<string, string>();
+  let girisUyari = "";
   if (yonetici) {
-    const [{ data: prof }, { data: kul }] = await Promise.all([
-      db.from("profiller").select("id, musteri_id").eq("rol", "bayi"),
-      servisIstemcisi().auth.admin.listUsers({ perPage: 200 }),
-    ]);
-    const email = new Map((kul?.users ?? []).map((u) => [u.id, u.email ?? ""]));
-    for (const x of prof ?? []) if (x.musteri_id) giris.set(x.musteri_id, [giris.get(x.musteri_id), email.get(x.id)].filter(Boolean).join(", "));
+    const { data: prof } = await db.from("profiller").select("id, musteri_id").eq("rol", "bayi");
+    const email = new Map<string, string>();
+    try {
+      const { data: kul, error } = await servisIstemcisi().auth.admin.listUsers({ perPage: 200 });
+      if (error) throw error;
+      for (const u of kul?.users ?? []) email.set(u.id, u.email ?? "");
+    } catch (e) {
+      // Sayfa yine açılsın; sadece e-postalar gösterilemez
+      girisUyari = `Panel girişleri okunamadı: ${(e as Error).message}. Vercel'deki SUPABASE_SERVICE_ROLE_KEY ayarını kontrol edin.`;
+    }
+    for (const x of prof ?? []) if (x.musteri_id) giris.set(x.musteri_id, [giris.get(x.musteri_id), email.get(x.id) || "var"].filter(Boolean).join(", "));
   }
   const girissizBayiler = (musteriler ?? []).filter((m) => m.tip === "bayi" && !giris.has(m.id));
   return (
     <>
       <Baslik baslik="Bayiler ve müşteriler" alt="Risk = kalan borç + bayideki konsinye malın bayi fiyatıyla değeri. Limit aşımı yönetici onayı ister." />
       <Bildirim ara={ara} />
+      {girisUyari && <div role="alert" className="bildirim bildirim-hata">{girisUyari}</div>}
       <Kart>
         {(musteriler ?? []).length === 0 ? <Bos>Henüz müşteri yok.</Bos> : (
           <div className="tablo-kap"><table className="tablo">

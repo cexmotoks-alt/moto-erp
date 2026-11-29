@@ -13,7 +13,7 @@ export default async function Kullanicilar({ searchParams }: { searchParams: Pro
   const [{ data: profiller }, { data: bayiler }, { data: liste }] = await Promise.all([
     db.from("profiller").select("*").order("olusturma"),
     db.from("musteriler").select("id, ad").eq("tip", "bayi").order("ad"),
-    servisIstemcisi().auth.admin.listUsers({ perPage: 200 }),
+    Promise.resolve().then(() => servisIstemcisi().auth.admin.listUsers({ perPage: 200 })).catch((e: Error) => ({ data: null, error: e })),
   ]);
   const email = new Map((liste?.users ?? []).map((u) => [u.id, u.email]));
   const bayiAd = new Map((bayiler ?? []).map((b) => [b.id, b.ad]));
