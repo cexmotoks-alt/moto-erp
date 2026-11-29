@@ -1,27 +1,44 @@
 -- =====================================================================
--- Moto ERP — 8. Bayi siparişinde ödeme türünü (nakit / veresiye / konsinye) bayi değil YÖNETİCİ seçer
--- Tür kalem bazındadır: hangi bayinin hangi malı nasıl gideceğine yönetici onayda karar verir.
+-- Moto ERP — 8. Bayiye satış şekli MALA bağlı: yönetici ürüne nakit / veresiye / konsinye der,
+-- bayi katalogda ve siparişte görür, bayi seçemez. (Ör. x-y-z konsinye, a-b-c nakit.)
 -- =====================================================================
+alter table urunler add column if not exists bayi_odeme_turu text not null default 'konsinye' check (bayi_odeme_turu in ('konsinye', 'pesin', 'veresiye'));
 alter table bayi_siparis_kalemleri add column if not exists tur text check (tur in ('konsinye', 'pesin', 'veresiye'));
 
--- Yönetici onaydan önce her kaleme türü atar: {"<kalem-id>": "pesin|veresiye|konsinye"}
-create or replace function bayi_kalem_turleri_ata(p_siparis uuid, p_turler jsonb) returns void
+-- Sipariş kalemi yazılırken türü üründen alır (bayi ya da arayüz değiştiremez)
+create or replace function bayi_kalem_tur_ata() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare d text; e record;
 begin
-  perform yonetici_sart();
-  select durum::text into d from bayi_siparisleri where id = p_siparis for update;
-  if d is null then raise exception 'Sipariş bulunamadı'; end if;
-  if d <> 'beklemede' then raise exception 'Sipariş zaten %', d; end if;
-  for e in select key, value from jsonb_each_text(p_turler) loop
-    if e.value not in ('konsinye', 'pesin', 'veresiye') then raise exception 'Geçersiz ödeme türü: %', e.value; end if;
-    update bayi_siparis_kalemleri set tur = e.value where id = e.key::uuid and siparis_id = p_siparis;
-  end loop;
+  new.tur := (select bayi_odeme_turu from urunler where id = new.urun_id);
+  return new;
 end $$;
-revoke execute on function bayi_kalem_turleri_ata from public, anon;
-grant execute on function bayi_kalem_turleri_ata to authenticated, service_role;
+drop trigger if exists bayi_kalem_tur_ata on bayi_siparis_kalemleri;
+create trigger bayi_kalem_tur_ata before insert on bayi_siparis_kalemleri for each row execute function bayi_kalem_tur_ata();
 
--- Onay: türü seçilmemiş kalem varsa reddeder; konsinye kalemler konsinyeye, nakit ve veresiye kalemler ayrı satışa gider
+-- Mevcut (türsüz) kalemleri üründeki türle doldur
+update bayi_siparis_kalemleri k set tur = u.bayi_odeme_turu from urunler u where u.id = k.urun_id and k.tur is null;
+
+-- Bayi katalogu için: ürün -> satış şekli
+create or replace function bayi_odeme_turleri() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_object_agg(u.id, u.bayi_odeme_turu), '{}'::jsonb) from urunler u where u.aktif and bayi_sart() is not null
+$$;
+revoke execute on function bayi_odeme_turleri from public, anon;
+grant execute on function bayi_odeme_turleri to authenticated, service_role;
+
+-- Bayinin sipariş listesi: her kalemin türü görünür
+create or replace function bayi_siparislerim() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', bs.id, 'kod', bs.kod, 'tarih', bs.tarih, 'tur', bs.tur, 'durum', bs.durum,
+    'notlar', bs.notlar, 'yonetici_notu', bs.yonetici_notu,
+    'kalemler', (select jsonb_agg(jsonb_build_object('kod', u.kod, 'ad_tr', u.ad_tr, 'ad_sq', u.ad_sq, 'adet', k.adet, 'birim_fiyat_eur', k.birim_fiyat_eur, 'tur', k.tur))
+                 from bayi_siparis_kalemleri k join urunler u on u.id = k.urun_id where k.siparis_id = bs.id),
+    'toplam_eur', (select sum(adet * birim_fiyat_eur) from bayi_siparis_kalemleri where siparis_id = bs.id))
+    order by bs.tarih desc), '[]'::jsonb)
+  from bayi_siparisleri bs where bs.musteri_id = bayi_sart()
+$$;
+
+-- Onay: konsinye kalemler konsinyeye, nakit ve veresiye kalemler ayrı satışa gider
 create or replace function bayi_siparis_onayla(p_id uuid, p_limit_onay boolean default false) returns void
 language plpgsql security definer set search_path = public as $$
 declare bs bayi_siparisleri; kal jsonb; sid uuid; son uuid; t text;
@@ -30,7 +47,7 @@ begin
   select * into bs from bayi_siparisleri where id = p_id for update;
   if bs.durum <> 'beklemede' then raise exception 'Sipariş zaten %', bs.durum; end if;
   if exists (select 1 from bayi_siparis_kalemleri where siparis_id = p_id and tur is null) then
-    raise exception 'Her kalem için ödeme türünü seçin (nakit / veresiye / konsinye)';
+    raise exception 'Bu siparişte satış şekli (nakit / veresiye / konsinye) belirsiz kalem var';
   end if;
   foreach t in array array['konsinye', 'pesin', 'veresiye'] loop
     if t = 'konsinye' then

@@ -15,6 +15,8 @@ export default async function Katalog({ searchParams }: { searchParams: Promise<
   const db = await supabase();
   const { data, error } = await db.rpc("bayi_katalog");
   const urunler = (data ?? []) as Urun[];
+  const { data: turData } = await db.rpc("bayi_odeme_turleri");
+  const tur = (turData ?? {}) as Record<string, "konsinye" | "pesin" | "veresiye">;
   const ad = (u: Urun) => (dil === "sq" ? u.ad_sq || u.ad_tr : u.ad_tr);
   const kat = (u: Urun) => (dil === "sq" ? u.kategori_sq || u.kategori_tr : u.kategori_tr) ?? "";
   const kategoriler = [...new Set(urunler.map(kat).filter(Boolean))].sort();
@@ -41,6 +43,7 @@ export default async function Katalog({ searchParams }: { searchParams: Promise<
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <div className="alt-metin font-mono text-xs">{u.kod} · {kat(u)}</div>
                   <h2 className="font-semibold leading-tight">{ad(u)}</h2>
+                  {tur[u.urun_id] && <span className={`rozet w-fit ${tur[u.urun_id] === "konsinye" ? "rozet-uyari" : "rozet-basari"}`}>{t[tur[u.urun_id]]}</span>}
                   {u.uyumlu_modeller && <p className="alt-metin text-xs">{t.uyumlu}: {u.uyumlu_modeller}</p>}
                   <div className="mt-auto flex items-end justify-between gap-2">
                     <div>

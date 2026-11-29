@@ -122,7 +122,6 @@ kontrol("bayi siparişi görsellerin olduğu onay kuyruğunda görünmez", await
 await s.goto(`${URL}/yonetim/siparis-onay`);
 const bayiIs = s.locator("li", { hasText: "BSP-" });
 kontrol("bayi siparişi Sipariş onay bölümünde", await bayiIs.count() === 1);
-for (const sel of await bayiIs.locator("select[name^=tur_]").all()) await sel.selectOption("konsinye");
 await bayiIs.locator("button[value=onay]").click();
 kontrol("yönetici bayi siparişini onayladı", (await s.textContent(".bildirim-ok") ?? "").includes("onaylandı"));
 await ctx.clearCookies();
