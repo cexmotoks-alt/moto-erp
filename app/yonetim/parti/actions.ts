@@ -10,8 +10,10 @@ export async function partiAc(f: FormData) {
   await yoneticiSart();
   let id = "";
   await calistir("/yonetim/parti", async () => {
-    const tedarikci = formMetin(f, "tedarikci_id");
-    if (!tedarikci) throw new Error("Tedarikçi seçin");
+    // Tedarikçi bilgisi uygulamaya girilmez; sistem her parti için adsız tek bir "Belirtilmedi" kaydı kullanır
+    const db = await supabase();
+    const { data: var0 } = await db.from("tedarikciler").select("id").eq("ad", "Belirtilmedi").limit(1).maybeSingle();
+    const tedarikci = var0?.id ?? await tabloYaz("tedarikciler", "insert", { ad: "Belirtilmedi" });
     id = await tabloYaz("sevkiyatlar", "insert", { aciklama: formMetin(f, "aciklama"), cikis_tarihi: formMetin(f, "cikis_tarihi") || null, durum: "YOLDA" });
     await tabloYaz("satin_alma_siparisleri", "insert", { tedarikci_id: tedarikci, mense: formMetin(f, "mense") || "TR", sevkiyat_id: id, durum: "YOLDA", notlar: "Parti girişi" });
     return "Parti açıldı. Şimdi ürünleri tek tek ekleyin.";

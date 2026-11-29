@@ -10,22 +10,17 @@ export default async function Partiler({ searchParams }: { searchParams: Promise
   await rolSart("yonetici");
   const ara = await searchParams;
   const db = await supabase();
-  const [{ data: acik }, { data: ted }] = await Promise.all([
-    db.from("sevkiyatlar").select("id, kod, aciklama, cikis_tarihi, siparis:satin_alma_siparisleri(kalemler:satin_alma_kalemleri(id))").eq("durum", "YOLDA").order("kod", { ascending: false }),
-    db.from("tedarikciler").select("id, kod, ad").eq("aktif", true).order("ad"),
-  ]);
+  const { data: acik } = await db.from("sevkiyatlar").select("id, kod, aciklama, cikis_tarihi, siparis:satin_alma_siparisleri(kalemler:satin_alma_kalemleri(id))").eq("durum", "YOLDA").order("kod", { ascending: false });
   return (
     <>
       <Baslik baslik="Parti girişi" alt="Yeni gelen malı parti numarasıyla girin: ürünleri tek tek fotoğrafla ekleyin, en sonda nakliyeyi yazınca maliyet dağıtılır ve hepsi stoğa girer." />
       <Bildirim ara={ara} />
       <Kart baslik="Yeni parti aç">
         <form action={partiAc} className="grid gap-3 md:grid-cols-4">
-          <Alan etiket="Tedarikçi"><select name="tedarikci_id" className="girdi" required><option value="">— seçin —</option>{(ted ?? []).map((t) => <option key={t.id} value={t.id}>{t.kod} · {t.ad}</option>)}</select></Alan>
           <Alan etiket="Menşe"><select name="mense" className="girdi"><option value="TR">Türkiye</option><option value="CN">Çin</option><option value="DIGER">Diğer</option></select></Alan>
-          <Alan etiket="Not (isteğe bağlı)" className="md:col-span-2"><input name="aciklama" className="girdi" placeholder="ör. Kasım ikinci sevkiyat" /></Alan>
+          <Alan etiket="Not (isteğe bağlı)" className="md:col-span-1"><input name="aciklama" className="girdi" placeholder="ör. Kasım ikinci sevkiyat" /></Alan>
           <div><button className="btn">Partiyi aç</button></div>
         </form>
-        {(ted ?? []).length === 0 && <p className="alt-metin mt-2">Önce Tedarikçiler sayfasından bir tedarikçi ekleyin.</p>}
       </Kart>
       <Kart baslik="Açık partiler (stoğa girmemiş)">
         {(acik ?? []).length === 0 ? <Bos>Açık parti yok.</Bos> : (
