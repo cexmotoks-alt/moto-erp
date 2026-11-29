@@ -1,0 +1,39 @@
+"use server";
+import { calistir, rpc } from "@/lib/aksiyon";
+import { formMetin } from "@/lib/bicim";
+import { yoneticiSart } from "@/lib/oturum";
+import { supabase } from "@/lib/supabase/sunucu";
+
+const TURLER = ["pesin", "veresiye", "konsinye"];
+
+/** Bayinin kategori kuralları: sadece DEĞİŞENLER gönderilir. */
+export async function kategoriKurallariKaydet(f: FormData) {
+  await yoneticiSart();
+  const id = formMetin(f, "musteri_id");
+  await calistir(`/yonetim/musteriler/${id}`, async () => {
+    const db = await supabase();
+    const { data: mevcut } = await db.from("bayi_kategori_kurallari").select("kategori_id, tur").eq("musteri_id", id);
+    const eski = new Map((mevcut ?? []).map((k) => [k.kategori_id as string, k.tur as string]));
+    const degisen: { kategori_id: string; tur: string }[] = [];
+    for (const [ad, v] of f.entries()) {
+      if (!ad.startsWith("k_")) continue;
+      const kat = ad.slice(2);
+      const tur = String(v);
+      if (tur !== "" && !TURLER.includes(tur)) continue;
+      if ((eski.get(kat) ?? "") !== tur) degisen.push({ kategori_id: kat, tur });
+    }
+    if (!degisen.length) return "Değişiklik yok";
+    await rpc("bayi_kategori_kurallari_toplu", { p_musteri: id, p_kurallar: degisen });
+    return `${degisen.length} kategori kuralı kaydedildi`;
+  });
+}
+
+export async function urunIstisnasiKaydet(f: FormData) {
+  await yoneticiSart();
+  const id = formMetin(f, "musteri_id");
+  await calistir(`/yonetim/musteriler/${id}`, async () => {
+    const tur = formMetin(f, "tur");
+    await rpc("bayi_kural_kaydet", { p_musteri: id, p_urun: formMetin(f, "urun_id"), p_tur: tur });
+    return tur ? "Ürün istisnası kaydedildi" : "Ürün istisnası kaldırıldı";
+  });
+}

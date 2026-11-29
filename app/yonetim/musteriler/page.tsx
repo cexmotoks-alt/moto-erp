@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Acilir, Alan, Bildirim, Baslik, Bos, Kart, ParaSec, Rozet } from "@/components/ui";
 import { eur, yuzde } from "@/lib/bicim";
 import { profilAl } from "@/lib/oturum";
@@ -50,7 +51,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
               return (
                 <tr key={m.id}>
                   <td className="font-mono text-xs">{m.kod}</td>
-                  <td className="font-semibold">{m.ad}<div className="alt-metin">{m.sehir} {m.telefon}</div></td>
+                  <td className="font-semibold">{yonetici && m.tip === "bayi" ? <Link href={`/yonetim/musteriler/${m.id}`} className="hover:underline">{m.ad}</Link> : m.ad}<div className="alt-metin">{m.sehir} {m.telefon}</div></td>
                   <td>{m.tip === "bayi" ? <Rozet ton="basari">Bayi</Rozet> : <Rozet>Perakende</Rozet>}</td>
                   <td className="sag">{yuzde(m.indirim_orani)}</td>
                   <td className="sag">{eur(x?.kalan_borc_eur)}</td>
