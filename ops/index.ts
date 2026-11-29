@@ -527,6 +527,33 @@ async function mockupUret(u: Awaited<ReturnType<typeof urunBul>>, a: Argumanlar 
   return yuklenen;
 }
 
+// ===== Arnavutça çeviri önerisi =====
+komut("ceviri-bekleyen", "İçerik", "ceviri-bekleyen — Arnavutça adı ya da açıklaması boş olan (ve bekleyen önerisi olmayan) ürünler; Türkçe bilgileriyle birlikte", async () => {
+  const urunler = await sorgu(db().from("urunler").select("id, kod, ad_tr, ad_sq, aciklama_tr, aciklama_sq, liste_fiyat_eur").order("kod"));
+  const bekleyen = await sorgu(db().from("onay_kuyrugu").select("kaynak_id").eq("kaynak_tablo", "ceviri_onerileri").eq("durum", "beklemede"));
+  const oneriler = bekleyen.length ? await sorgu(db().from("ceviri_onerileri").select("urun_id").in("id", (bekleyen as { kaynak_id: string }[]).map((b) => b.kaynak_id))) : [];
+  const var_ = new Set((oneriler as { urun_id: string }[]).map((o) => o.urun_id));
+  const liste = (urunler as { id: string; kod: string; ad_tr: string; ad_sq: string; aciklama_tr: string; aciklama_sq: string }[])
+    .filter((u) => !var_.has(u.id) && (u.ad_sq.trim() === "" || (u.aciklama_tr.trim() !== "" && u.aciklama_sq.trim() === "")))
+    .map((u) => ({ kod: u.kod, ad_tr: u.ad_tr, ad_sq: u.ad_sq, aciklama_tr: u.aciklama_tr, aciklama_sq: u.aciklama_sq }));
+  cikti({ urunler: liste }, liste.length ? liste.map((u) => `${u.kod} · ${u.ad_tr}${u.ad_sq ? "" : "  [Arnavutça ad yok]"}${u.aciklama_tr && !u.aciklama_sq ? "  [Arnavutça açıklama yok]" : ""}`).join("\n") : "Çeviri bekleyen ürün yok");
+});
+komut("ceviri-oner", "İçerik", "ceviri-oner --urun KOD [--ad-sq ..] [--aciklama-sq ..] — Arnavutça ad/açıklama ÖNERİSİ; onay kuyruğuna düşer, onaylanınca yalnız boş alanlar dolar", async (a) => {
+  const u = await urunBul(a.konum[0] ?? tek(a, "urun"));
+  const adSq = tek(a, "ad-sq", false).trim();
+  const acSq = tek(a, "aciklama-sq", false).trim();
+  if (!adSq && !acSq) throw new OpsHatasi("--ad-sq ve/veya --aciklama-sq verin");
+  const tam = await sorgu(db().from("urunler").select("ad_tr, aciklama_tr, ad_sq, aciklama_sq").eq("id", u.id).single());
+  const r = await sorgu(db().from("ceviri_onerileri").insert({ urun_id: u.id, ad_sq: adSq, aciklama_sq: acSq }).select("id").single());
+  const ozet = [
+    adSq ? `Ad — Türkçe: ${tam.ad_tr}\nAd — Arnavutça (öneri): ${adSq}` : "",
+    acSq ? `Açıklama — Türkçe: ${tam.aciklama_tr}\nAçıklama — Arnavutça (öneri): ${acSq}` : "",
+    "—\nOnaylayınca yalnız ürünün BOŞ Arnavutça alanları dolar. Çeviri yapay zekâ önerisidir; yayınlamadan önce bir Arnavutça bilene okutun.",
+  ].filter(Boolean).join("\n\n");
+  const onayId = await kuyrugaEkle({ tur: "ceviri", baslik: `${u.kod} ${u.ad_tr}: Arnavutça çeviri önerisi`, ozet, kaynak_tablo: "ceviri_onerileri", kaynak_id: r.id, departman: "icerik", olusturan: tek(a, "olusturan", false) || "icerik-ajani" });
+  cikti({ oneri_id: r.id, onay_id: onayId }, `Çeviri önerisi onay kuyruğuna kondu (onay id ${onayId})`);
+});
+
 // ===== Dijital Pazarlama / Reklam ve İçerik =====
 komut("kampanya-ekle", "Pazarlama", "kampanya-ekle --ad .. --amac .. --urun KOD [--urun KOD] [--kanal instagram ..] [--hedef ..] [--baslangic ..] [--bitis ..] [--butce ..] [--kampanya-fiyati KOD=fiyat]", async (a) => {
   const r = await sorgu(db().from("kampanyalar").insert({ ad: tek(a, "ad"), amac: tek(a, "amac", false), hedef_kitle: tek(a, "hedef", false), baslangic: tek(a, "baslangic", false) || null,
