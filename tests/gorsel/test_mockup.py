@@ -57,18 +57,15 @@ class Mockup(unittest.TestCase):
 
     def test_kanal_olculeri(self):
         r = mockup.uret(self.foto, self.d / "c", "Ngrohëse doreze", 30, 35, "E RE")
-        beklenen = {"instagram_post": (1080, 1080), "instagram_story": (1080, 1920), "katalog": (1200, 1200)}
-        for k, boyut in beklenen.items():
-            with Image.open(r[k]) as im:
-                self.assertEqual(im.size, boyut, k)
-        with Image.open(r["katalog"]) as im:  # Meta kuralı: kenarlar düz beyaz
-            self.assertEqual(im.getpixel((5, 5)), (255, 255, 255))
+        self.assertEqual(set(r), {"temiz", "instagram_post"})  # tek görsel: sadece Instagram
+        with Image.open(r["instagram_post"]) as im:
+            self.assertEqual(im.size, (1080, 1080))
 
     def test_beyaz_olmayan_zemin_cerceveli_kullanilir(self):
         koyu = self.d / "koyu.jpg"
         Image.new("RGB", (800, 800), (60, 60, 60)).save(koyu)
         r = mockup.uret(koyu, self.d / "x", "a", 1)
-        self.assertEqual(set(r), {"temiz", "instagram_post", "instagram_story", "katalog"})
+        self.assertEqual(set(r), {"temiz", "instagram_post"})
 
     def test_fiyatsiz_mockup_uretilir(self):
         koyu = self.d / "koyu2.jpg"

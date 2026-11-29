@@ -6,11 +6,9 @@ temizler, ürünü kırpar ve marka şablonlarına yerleştirir.
   python3 gorsel/mockup.py --foto urun.jpg --ad "Ngrohëse doreze" --fiyat 30 --cikti cikti/gorsel/AKS-001 \
       [--eski-fiyat 35] [--bant "E RE" ] [--marka "Moto ERP"] [--renk "#e4572e"] [--alt "Pjesë dhe aksesorë"]
 
-Üretilenler (kanal → dosya):
-  temiz.png              şeffaf zeminli ürün (diğer işler için)
-  kare.png    1080×1080  Instagram/Facebook gönderisi
-  dikey.png   1080×1920  Instagram/TikTok hikâye ve reels kapağı
-  katalog.jpg 1200×1200  WhatsApp/Meta katalog (Meta kuralı: düz beyaz zemin, yazı yok)
+Üretilenler (tek görsel, sadece Instagram):
+  temiz.png   şeffaf zeminli ürün (yüklenmez, ara dosya)
+  kare.png    1080×1080  Instagram gönderisi (Facebook'ta da kullanılır)
 """
 import argparse
 import json
@@ -207,28 +205,6 @@ def kare(urun, ad, fiyat, eski, bant_metin, marka, alt, vurgu):
     return t
 
 
-def dikey(urun, ad, fiyat, eski, bant_metin, marka, alt, vurgu):
-    t = zemin((1080, 1920), vurgu)
-    d = ImageDraw.Draw(t)
-    d.text((540, 200), marka, font=font("kalin", 52), fill=(20, 20, 24), anchor="mm")
-    if alt:
-        d.text((540, 262), alt, font=font("normal", 32), fill=(90, 90, 96), anchor="mm")
-    # Alt %14 (y > 1650) hikâyede yanıt kutusu alanı: boş bırakılır
-    fiyat_rozeti(t, (540, 1530), fiyat, eski, vurgu, olcek=1.25)
-    ad_ust = ad_yaz(d, ad, 78, 940, 1430, 540)
-    yerlestir(t, urun, (110, 330, 970, ad_ust - 50))
-    if bant_metin:
-        bant(t, bant_metin, vurgu)
-    return t
-
-
-def katalog(urun):
-    """Meta/WhatsApp katalog: düz beyaz zemin, ürün ortada, yazı/logo YOK (Meta kuralı)."""
-    t = Image.new("RGBA", (1200, 1200), (255, 255, 255, 255))
-    yerlestir(t, urun, (120, 120, 1080, 1080), golge=False)
-    return t.convert("RGB")
-
-
 def cerceveli(ham: Image.Image) -> Image.Image:
     """Zemin temizlenemezse: fotoğrafın kendisi, en fazla 4:3 oranına kırpılmış, köşeleri yuvarlatılmış."""
     img = ImageOps.exif_transpose(ham).convert("RGB")
@@ -259,8 +235,6 @@ def uret(foto: Path, cikti: Path, ad: str, fiyat: float | None, eski=None, bant_
     dosyalar = {}
     yol = cikti / "temiz.png"; urun.save(yol); dosyalar["temiz"] = str(yol)
     yol = cikti / "kare.png"; kare(urun, ad, fiyat, eski, bant_metin, marka, alt, vurgu).convert("RGB").save(yol, optimize=True); dosyalar["instagram_post"] = str(yol)
-    yol = cikti / "dikey.png"; dikey(urun, ad, fiyat, eski, bant_metin, marka, alt, vurgu).convert("RGB").save(yol, optimize=True); dosyalar["instagram_story"] = str(yol)
-    yol = cikti / "katalog.jpg"; katalog(urun).save(yol, quality=90); dosyalar["katalog"] = str(yol)
     return dosyalar
 
 
