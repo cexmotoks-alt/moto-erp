@@ -1,5 +1,5 @@
 "use server";
-import { calistir, rpc } from "@/lib/aksiyon";
+import { calistir, rpc, tabloYaz } from "@/lib/aksiyon";
 import { formMetin } from "@/lib/bicim";
 import { yoneticiSart } from "@/lib/oturum";
 import { supabase } from "@/lib/supabase/sunucu";
@@ -35,5 +35,17 @@ export async function urunIstisnasiKaydet(f: FormData) {
     const tur = formMetin(f, "tur");
     await rpc("bayi_kural_kaydet", { p_musteri: id, p_urun: formMetin(f, "urun_id"), p_tur: tur });
     return tur ? "Ürün istisnası kaydedildi" : "Ürün istisnası kaldırıldı";
+  });
+}
+
+export async function rotaGunuKaydet(f: FormData) {
+  await yoneticiSart();
+  const id = formMetin(f, "musteri_id");
+  await calistir(`/yonetim/musteriler/${id}`, async () => {
+    const g = formMetin(f, "rota_gunu");
+    const gun = g === "" ? null : Number(g);
+    if (gun !== null && !(Number.isInteger(gun) && gun >= 1 && gun <= 7)) throw new Error("Geçersiz gün");
+    await tabloYaz("musteriler", "update", { rota_gunu: gun }, id);
+    return gun === null ? "Rota günü kaldırıldı" : "Rota günü kaydedildi";
   });
 }

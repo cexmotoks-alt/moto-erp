@@ -5,9 +5,10 @@ import { eur, yuzde } from "@/lib/bicim";
 import { Kategori, kategoriAgaci } from "@/lib/kategori";
 import { rolSart } from "@/lib/oturum";
 import { supabase } from "@/lib/supabase/sunucu";
-import { kategoriKurallariKaydet, urunIstisnasiKaydet } from "./actions";
+import { kategoriKurallariKaydet, rotaGunuKaydet, urunIstisnasiKaydet } from "./actions";
 
 const TUR: Record<string, string> = { pesin: "Nakit", veresiye: "Veresiye", konsinye: "Konsinye" };
+const GUNLER = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
 const SECENEK = [["pesin", "Nakit"], ["veresiye", "Veresiye"], ["konsinye", "Konsinye"]] as const;
 
 export default async function BayiSayfasi({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; hata?: string }> }) {
@@ -30,11 +31,23 @@ export default async function BayiSayfasi({ params, searchParams }: { params: Pr
 
   return (
     <>
-      <Baslik baslik={bayi.ad} alt={`${bayi.kod} · ${bayi.sehir} · indirim ${yuzde(bayi.indirim_orani)} · limit ${eur(bayi.konsinye_limit_eur)}`}>
+      <Baslik baslik={bayi.ad} alt={`${bayi.kod} · ${bayi.sehir} · rota: ${bayi.rota_gunu ? GUNLER[bayi.rota_gunu - 1] : "—"} · indirim ${yuzde(bayi.indirim_orani)} · limit ${eur(bayi.konsinye_limit_eur)}`}>
         <Link className="btn btn-ikincil btn-kucuk" href="/yonetim/musteriler">← Bayiler</Link>
       </Baslik>
       <Bildirim ara={ara} />
       {hatalar.length > 0 && <div role="alert" className="bildirim bildirim-hata">Yüklenemedi (veritabanı güncellemesi uygulanmamış olabilir): {hatalar.join(" | ")}</div>}
+
+      <Kart baslik="Rota günü">
+        <form action={rotaGunuKaydet} className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="musteri_id" value={id} />
+          <Alan etiket="Bu bayiye mal götürdüğünüz / ziyaret ettiğiniz gün">
+            <select name="rota_gunu" className="girdi w-48" defaultValue={bayi.rota_gunu ?? ""}>
+              <option value="">Belirlenmedi</option>{GUNLER.map((g, i) => <option key={g} value={i + 1}>{g}</option>)}
+            </select>
+          </Alan>
+          <button className="btn btn-ikincil">Kaydet</button>
+        </form>
+      </Kart>
 
       <Kart baslik="Bu bayi hangi kategoriyi nasıl alır?">
         <p className="alt-metin mb-3">Üst kategoriyi seçerseniz altındaki tüm kategoriler de aynı şekilde olur. Alt kategoriye ayrı bir şey seçerseniz o geçerli olur. “Genel” seçili kalırsa ürünün kendi genel ayarı geçerlidir.</p>

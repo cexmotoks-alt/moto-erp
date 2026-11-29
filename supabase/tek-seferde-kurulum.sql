@@ -1627,6 +1627,12 @@ language sql stable security definer set search_path = public as $$
   from urunler u where u.aktif and bayi_sart() is not null
 $$;
 
+-- >>> supabase/migrations/20261129000011_bayi_rota_gunu.sql
+-- =====================================================================
+-- Moto ERP — 11. Bayinin rota günü (mal götürme / ziyaret günü): 1 = Pazartesi ... 7 = Pazar
+-- =====================================================================
+alter table musteriler add column if not exists rota_gunu smallint check (rota_gunu between 1 and 7);
+
 -- Kontrol: aşağıdaki satır 'KURULUM TAMAM' göstermeli
 select 'KURULUM TAMAM' as sonuc,
   (select count(*) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE') as tablo_sayisi,

@@ -44,7 +44,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
       <Kart>
         {(musteriler ?? []).length === 0 ? <Bos>Henüz müşteri yok.</Bos> : (
           <div className="tablo-kap"><table className="tablo">
-            <thead><tr><th>Kod</th><th>Ad</th><th>Tip</th><th className="sag">İndirim</th><th className="sag">Kalan borç</th><th className="sag">Konsinye</th><th className="sag">Risk / limit</th>{yonetici && <th>Panel girişi</th>}</tr></thead>
+            <thead><tr><th>Kod</th><th>Ad</th><th>Tip</th><th>Rota</th><th className="sag">İndirim</th><th className="sag">Kalan borç</th><th className="sag">Konsinye</th><th className="sag">Risk / limit</th>{yonetici && <th>Panel girişi</th>}</tr></thead>
             <tbody>{(musteriler ?? []).map((m) => {
               const x = b.get(m.id);
               const kul = Number(x?.limit_kullanimi ?? 0);
@@ -53,6 +53,7 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
                   <td className="font-mono text-xs">{m.kod}</td>
                   <td className="font-semibold">{yonetici && m.tip === "bayi" ? <Link href={`/yonetim/musteriler/${m.id}`} className="hover:underline">{m.ad}</Link> : m.ad}<div className="alt-metin">{m.sehir} {m.telefon}</div></td>
                   <td>{m.tip === "bayi" ? <Rozet ton="basari">Bayi</Rozet> : <Rozet>Perakende</Rozet>}</td>
+                  <td className="text-sm">{m.tip === "bayi" && m.rota_gunu ? ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"][m.rota_gunu - 1] : "—"}</td>
                   <td className="sag">{yuzde(m.indirim_orani)}</td>
                   <td className="sag">{eur(x?.kalan_borc_eur)}</td>
                   <td className="sag">{x?.konsinye_adet ?? 0} ad · {eur(x?.konsinye_deger_eur)}</td>
