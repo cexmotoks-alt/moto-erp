@@ -1,7 +1,7 @@
 import "server-only";
 import { tabloYaz } from "@/lib/aksiyon";
 import { supabase } from "@/lib/supabase/sunucu";
-import { mockupIsiniBaslat } from "@/lib/mockup-tetik";
+import { mockupIsiniBaslat, pazarlamaZinciriniBaslat } from "@/lib/mockup-tetik";
 
 export const UZANTI: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
@@ -17,6 +17,7 @@ export async function fotoKaydet(id: string, dosya: File): Promise<string> {
     const medyaId = await tabloYaz("medya", "insert", { urun_id: id, tur: "ham", yol, onayli: true });
     const { data: u } = await db.from("urunler").select("ana_gorsel_id").eq("id", id).single();
     if (!u?.ana_gorsel_id) await tabloYaz("urunler", "update", { ana_gorsel_id: medyaId }, id);
+    if (await pazarlamaZinciriniBaslat("Yeni ürün fotoğrafı yüklendi")) return "Fotoğraf yüklendi. Pazarlama zinciri başladı: mock-up birkaç dakika içinde Onay ekranına düşecek.";
     if (await mockupIsiniBaslat()) return "Fotoğraf yüklendi. Mock-up'lar birkaç dakika içinde Onay ekranına düşecek.";
     return "Fotoğraf yüklendi. Mock-up'lar bir sonraki otomatik turda Onay ekranına düşecek.";
   }
