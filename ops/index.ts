@@ -445,7 +445,7 @@ komut("medya-ekle", "Görsel", "medya-ekle --urun KOD --dosya yol.png --tur mock
   cikti({ medya_id: m.id, onay_id: onayId, yol }, `Yüklendi, onay bekliyor: ${yol} (onay id ${onayId})`);
 });
 
-komut("mockup", "Görsel", "mockup <KOD> [--bant \"E RE\"] [--eski-fiyat ..] [--fiyat ..] — fotoğraftan kanal mock-up'ları üretir, yükler, onaya koyar (LLM kullanmaz, ücretsiz)", async (a) => {
+komut("mockup", "Görsel", "mockup <KOD> [--bant \"E RE\"] [--eski-fiyat ..] [--fiyat ..] — fotoğraftan tek Instagram mock-up'ı üretir, yükler, onaya koyar (LLM kullanmaz, ücretsiz)", async (a) => {
   const u = await urunBul(a.konum[0] ?? tek(a, "urun"));
   const yuklenen = await mockupUret(u, a);
   cikti({ urun: u.kod, yuklenen }, `${u.kod}: ${yuklenen.length} mock-up üretildi ve onaya kondu\n${yuklenen.map((y) => `  ${y.kanal}: ${y.dosya}`).join("\n")}\nStüdyo denetçisi bu dosyalara bakmalı (ürün düzgün kesilmiş mi, yazı ve fiyat doğru mu).`);
