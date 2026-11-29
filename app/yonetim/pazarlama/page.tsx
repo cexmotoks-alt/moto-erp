@@ -12,25 +12,27 @@ export default async function Pazarlama({ searchParams }: { searchParams: Promis
   const p = (await profilAl())!;
   const yonetici = p.rol === "yonetici";
   const db = await supabase();
-  const [{ data: kampanyalar }, { data: icerikler }, { data: ilanlar }, { data: mockup }, feed] = await Promise.all([
+  const [{ data: kampanyalar, error: e1 }, { data: icerikler, error: e2 }, { data: ilanlar, error: e3 }, { data: mockup, error: e4 }, feed] = await Promise.all([
     db.from("kampanyalar").select("id, kod, ad, amac, durum, baslangic, bitis, kanallar, butce_eur, urunler:kampanya_urunleri(kampanya_fiyati_eur, urun:urunler(kod, ad_tr))").order("olusturma", { ascending: false }).limit(20),
     db.from("icerikler").select("id, kanal, dil, baslik, metin, etiketler, durum, denetci_sonucu, planlanan_tarih, yayin_linki, olusturan, urun:urunler(kod, ad_tr), medya:medya(yol)").order("olusturma", { ascending: false }).limit(40),
     db.from("ilanlar").select("id, kanal, baslik, fiyat_eur, durum, dis_link, son_kontrol, urun:urunler(kod, ad_tr, aktif)").order("kanal"),
-    db.from("medya").select("id, yol, kanal, onayli, urun:urunler(kod, ad_tr)").eq("tur", "mockup").order("olusturma", { ascending: false }).limit(12),
+    db.from("medya").select("id, yol, tur, kanal, onayli, urun:urunler!urun_id(kod, ad_tr)").order("olusturma", { ascending: false }).limit(12),
     yonetici ? db.from("ayarlar").select("deger").eq("anahtar", "feed_anahtari").maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  const hatalar = [e1, e2, e3, e4].filter(Boolean).map((e) => e!.message);
   return (
     <>
       <Baslik baslik="Görsel, kampanya ve pazar yerleri" alt="Görsel Ajans → Dijital Pazarlama → Reklam ve İçerik → E-ticaret. Onay kuyruğundan onaylanan içeriği siz paylaşırsınız." />
       <Bildirim ara={ara} />
+      {hatalar.length > 0 && <div role="alert" className="bildirim bildirim-hata">Bazı bölümler yüklenemedi (liste boş görünebilir): {hatalar.join(" | ")}</div>}
 
-      <Kart baslik="Son mock-up'lar">
-        {(mockup ?? []).length === 0 ? <Bos>Henüz mock-up yok. Ajana: “AKS-001 için mock-up hazırla” deyin.</Bos> : (
+      <Kart baslik="Son görseller (mock-up, temiz, sahne)">
+        {(mockup ?? []).length === 0 ? <Bos>Henüz görsel yok. Ajana: “AKS-001 için mock-up hazırla” deyin.</Bos> : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
             {(mockup ?? []).map((m) => (
               <a key={m.id} href={medyaUrl(m.yol)!} target="_blank" rel="noreferrer" className="flex flex-col gap-1">
                 <img src={medyaUrl(m.yol)!} alt="" className="aspect-square w-full rounded-lg border border-[var(--cizgi)] object-cover" />
-                <span className="text-xs">{(m.urun as unknown as { kod: string }).kod} · {KANAL[m.kanal ?? ""] ?? m.kanal}</span>
+                <span className="text-xs">{(m.urun as unknown as { kod: string }).kod} · {m.tur} · {KANAL[m.kanal ?? ""] ?? m.kanal ?? "genel"}</span>
                 <Rozet ton={m.onayli ? "basari" : "uyari"}>{m.onayli ? "onaylı" : "onay bekliyor"}</Rozet>
               </a>
             ))}

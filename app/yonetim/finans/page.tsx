@@ -1,9 +1,10 @@
 import { Acilir, Alan, Bildirim, Baslik, Bos, Istatistik, Kart, ParaSec, Rozet } from "@/components/ui";
-import { ayAdi, eur, para, tarih, yuzde } from "@/lib/bicim";
+import { ayAdi, eur, para, sayi, tarih, yuzde } from "@/lib/bicim";
 import { profilAl } from "@/lib/oturum";
 import { supabase } from "@/lib/supabase/sunucu";
 import { dovizBozdur, kasaHareketi, kurGir, odemeEkle, odemeYap } from "./actions";
 
+const PARALAR = ["EUR", "TRY"]; // kasada her zaman görünsün (hareket olmasa da 0)
 const KOSUL: Record<string, string> = { SONRAKI_ALIM: "sonraki alımda", SONRAKI_BOZDURMA: "sonraki bozdurmada", MAL_GELINCE: "mal gelince" };
 
 export default async function Finans({ searchParams }: { searchParams: Promise<{ ok?: string; hata?: string; ay?: string }> }) {
@@ -13,7 +14,7 @@ export default async function Finans({ searchParams }: { searchParams: Promise<{
   const db = await supabase();
   const [{ data: kasa }, { data: hareket }, { data: kurlar }, { data: ozet }, { data: urunKar }, odemeler] = await Promise.all([
     db.from("kasa_bakiyeleri").select("*"),
-    db.from("kasa_hareketleri").select("*").order("tarih", { ascending: false }).order("olusturma", { ascending: false }).limit(40),
+    db.from("kasa_defteri").select("*").order("tarih", { ascending: false }).order("olusturma", { ascending: false }).limit(60),
     db.from("kurlar").select("*").order("tarih", { ascending: false }).limit(10),
     db.from("aylik_ozet").select("*").order("ay", { ascending: false }).limit(12),
     db.from("aylik_karlilik").select("*").order("kar_eur", { ascending: false }),
@@ -27,8 +28,10 @@ export default async function Finans({ searchParams }: { searchParams: Promise<{
       <Baslik baslik="Finans" alt="Para birimi bazında kasa, gerçek bozdurma kuru, aylık kârlılık ve vadeli ödemeler." />
       <Bildirim ara={ara} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {(kasa ?? []).length === 0 ? <Istatistik etiket="Kasa" deger="—" alt="hareket yok" /> :
-          (kasa ?? []).map((k) => <Istatistik key={k.para} etiket={`Kasa ${k.para}`} deger={para(k.bakiye, k.para)} ton={Number(k.bakiye) < 0 ? "hata" : undefined} />)}
+        {PARALAR.concat((kasa ?? []).map((k) => k.para).filter((x) => !PARALAR.includes(x))).map((pb) => {
+          const b = Number((kasa ?? []).find((k) => k.para === pb)?.bakiye ?? 0);
+          return <Istatistik key={pb} etiket={`Kasa ${pb}`} deger={para(b, pb)} ton={b < 0 ? "hata" : undefined} />;
+        })}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -101,12 +104,15 @@ export default async function Finans({ searchParams }: { searchParams: Promise<{
       )}
 
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-        <Kart baslik="Son kasa hareketleri">
+        <Kart baslik="Kasa defteri (son 60 hareket)">
           {(hareket ?? []).length === 0 ? <Bos>Hareket yok.</Bos> : (
-            <div className="tablo-kap"><table className="tablo"><thead><tr><th>Tarih</th><th>Kategori</th><th>Açıklama</th><th className="sag">Tutar</th></tr></thead>
+            <div className="tablo-kap"><table className="tablo"><thead><tr><th>Tarih</th><th>Açıklama</th><th className="sag">Giriş</th><th className="sag">Çıkış</th><th className="sag">Bakiye</th><th>Para birimi</th></tr></thead>
               <tbody>{(hareket ?? []).map((h) => (
-                <tr key={h.id}><td>{tarih(h.tarih)}</td><td><Rozet>{h.kategori}</Rozet></td><td className="text-sm">{h.aciklama}</td>
-                  <td className="sag" style={{ color: h.yon === "giris" ? "var(--basari)" : "var(--hata)" }}>{h.yon === "giris" ? "+" : "−"}{para(h.tutar, h.para)}</td></tr>
+                <tr key={h.id}><td>{tarih(h.tarih)}</td><td className="text-sm">{h.aciklama}<div className="alt-metin"><Rozet>{h.kategori}</Rozet></div></td>
+                  <td className="sag" style={{ color: "var(--basari)" }}>{h.giris !== null ? sayi(h.giris) : ""}</td>
+                  <td className="sag" style={{ color: "var(--hata)" }}>{h.cikis !== null ? sayi(h.cikis) : ""}</td>
+                  <td className="sag font-semibold" style={Number(h.bakiye) < 0 ? { color: "var(--hata)" } : undefined}>{sayi(h.bakiye)}</td>
+                  <td>{h.para}</td></tr>
               ))}</tbody></table></div>
           )}
         </Kart>
