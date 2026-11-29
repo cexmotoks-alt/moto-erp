@@ -24,14 +24,25 @@ export async function urunEkle(f: FormData) {
   await yoneticiSart();
   let id = "";
   await calistir("/yonetim/urunler", async () => {
-    id = await tabloYaz("urunler", "insert", urunVerisi(f));
+    // Her şey eksiksiz değilse hiçbir şey kaydedilmez (yarım ürün kalmasın)
     const dosya = f.get("dosya");
-    if (!(dosya instanceof File) || dosya.size === 0) return "Ürün eklendi. Satışa açmak için fotoğraf yükleyin ve liste fiyatı girin.";
+    if (!(dosya instanceof File) || dosya.size === 0) throw new Error("Ürün fotoğrafı zorunlu");
+    if (!UZANTI[dosya.type]) throw new Error("Sadece JPG, PNG veya WEBP yüklenebilir");
+    if (formMetin(f, "liste_fiyat_eur") === "") throw new Error("Liste satış fiyatı zorunlu");
+    const adet = formSayi(f, "adet");
+    const maliyet = formSayi(f, "birim_maliyet_eur");
+    if (!(adet > 0)) throw new Error("Stok adedi 0'dan büyük olmalı");
+    if (!(maliyet >= 0) || formMetin(f, "birim_maliyet_eur") === "") throw new Error("Birim maliyet (€) zorunlu");
+
+    id = await tabloYaz("urunler", "insert", urunVerisi(f));
     try {
-      return `Ürün eklendi. ${await fotoKaydet(id, dosya)}`;
+      await fotoKaydet(id, dosya);
+      await rpc<string>("acilis_stogu", { p_urun: id, p_adet: adet, p_birim_maliyet_eur: maliyet, p_aciklama: formMetin(f, "aciklama") || "Yeni ürün girişi" });
+      await tabloYaz("urunler", "update", { aktif: true }, id);
     } catch (e) {
-      return `Ürün eklendi ama fotoğraf yüklenemedi (${(e as Error).message}). Aşağıdan tekrar yükleyin.`;
+      return `Ürün kartı açıldı ama tamamlanamadı (${(e as Error).message}). Ürün sayfasından fotoğraf ve stoğu tamamlayın.`;
     }
+    return `Ürün eklendi: ${adet} adet stokta, satışa açıldı (satış ve bayi sayfasında görünür).`;
   }, () => `/yonetim/urunler/${id}`);
 }
 

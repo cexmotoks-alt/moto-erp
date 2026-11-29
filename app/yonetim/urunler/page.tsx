@@ -41,7 +41,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
 
       {p.rol === "yonetici" && (
         <Acilir baslik="+ Yeni ürün">
-          <FotoluForm eylem={urunEkle} className="grid gap-3 md:grid-cols-3" dugme="Ürünü kaydet">
+          <FotoluForm eylem={urunEkle} className="grid gap-3 md:grid-cols-3" dugme="Ürünü stoğa gir ve satışa aç">
             <Alan etiket="Ürün kodu (boş bırakılırsa otomatik)"><input name="kod" className="girdi" placeholder="ör. YP-001" /></Alan>
             <Alan etiket="Ad (Türkçe)" className="md:col-span-2"><input name="ad_tr" className="girdi" required placeholder="ör. Kayış GY6 150" /></Alan>
             <Alan etiket="Ad (Arnavutça)"><input name="ad_sq" className="girdi" placeholder="ör. Rrip GY6 150" /></Alan>
@@ -49,11 +49,13 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
               <select name="kategori_id" className="girdi"><option value="">— seçin —</option>
                 {agac.map((k) => <option key={k.id} value={k.id}>{k.yol}</option>)}</select>
             </Alan>
-            <Alan etiket="Liste satış fiyatı (€)"><input name="liste_fiyat_eur" className="girdi" inputMode="decimal" /></Alan>
+            <Alan etiket="Liste satış fiyatı (€)"><input name="liste_fiyat_eur" className="girdi" inputMode="decimal" required /></Alan>
+            <Alan etiket="Stok adedi (gelen)"><input name="adet" className="girdi" inputMode="numeric" required /></Alan>
+            <Alan etiket="Birim maliyet (€, gelmiş)"><input name="birim_maliyet_eur" className="girdi" inputMode="decimal" required /></Alan>
             <Alan etiket="Minimum stok"><input name="min_stok" className="girdi" inputMode="numeric" defaultValue={5} /></Alan>
             <Alan etiket="Açıklama (Türkçe)" className="md:col-span-3"><textarea name="aciklama_tr" className="girdi" rows={2} placeholder="Ölçü, uyumlu motor tipi, malzeme…" /></Alan>
             <Alan etiket="Açıklama (Arnavutça)" className="md:col-span-3"><textarea name="aciklama_sq" className="girdi" rows={2} /></Alan>
-            <Alan etiket="Ürün fotoğrafı (isteğe bağlı, beyaz zemin en iyisi)" className="md:col-span-3"><input type="file" name="dosya" accept="image/*" className="girdi" /></Alan>
+            <Alan etiket="Ürün fotoğrafı (zorunlu, beyaz zemin en iyisi)" className="md:col-span-3"><input type="file" name="dosya" accept="image/*" className="girdi" required /></Alan>
           </FotoluForm>
         </Acilir>
       )}
