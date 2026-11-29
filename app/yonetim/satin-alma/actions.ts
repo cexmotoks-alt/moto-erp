@@ -81,6 +81,10 @@ export async function malKabul(f: FormData) {
       p_kdv_eur: formSayi(f, "kdv_eur", 0), p_banka_eur: formSayi(f, "banka_eur", 0),
       p_masraflar_kasadan: f.get("masraflar_kasadan") === "on",
     });
+    // Stoğa giren, fotoğrafı ve liste fiyatı olan ürünler satışa açılır
+    const db = await supabase();
+    const ids = (r.partiler as { urun_id?: string }[]).map((x) => x.urun_id).filter(Boolean) as string[];
+    if (ids.length) await db.from("urunler").update({ aktif: true }).in("id", ids).not("ana_gorsel_id", "is", null).not("liste_fiyat_eur", "is", null);
     return `Mal kabul edildi: ${r.partiler.length} parti stoğa girdi`;
   }, () => "/yonetim/satin-alma");
 }
