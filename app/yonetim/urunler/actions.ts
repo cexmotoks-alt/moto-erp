@@ -4,6 +4,7 @@ import { formMetin, formSayi } from "@/lib/bicim";
 import { yoneticiSart } from "@/lib/oturum";
 import { supabase } from "@/lib/supabase/sunucu";
 import { fotoKaydet, UZANTI } from "@/lib/urun-foto";
+import { pazarlamaZinciriniBaslat } from "@/lib/mockup-tetik";
 
 function urunVerisi(f: FormData) {
   const fiyat = formMetin(f, "liste_fiyat_eur");
@@ -53,6 +54,9 @@ export async function urunGuncelle(f: FormData) {
   const id = formMetin(f, "id");
   await calistir(`/yonetim/urunler/${id}`, async () => {
     await tabloYaz("urunler", "update", urunVerisi(f), id);
+    // Arnavutça ad/açıklama eksikse görev hemen çeviri önerisini hazırlasın
+    const eksik = !formMetin(f, "ad_sq") || (formMetin(f, "aciklama_tr") !== "" && !formMetin(f, "aciklama_sq"));
+    if (eksik && (await pazarlamaZinciriniBaslat("Ürün bilgisi güncellendi; Arnavutça çeviri önerisi hazırlanmalı"))) return "Ürün güncellendi. Arnavutça çeviri önerisi hazırlanıyor, birazdan Onay ekranına düşecek.";
     return "Ürün güncellendi";
   });
 }
