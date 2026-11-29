@@ -52,7 +52,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
             <Alan etiket="Liste satış fiyatı (€)"><input name="liste_fiyat_eur" className="girdi" inputMode="decimal" required /></Alan>
             <Alan etiket="Stok adedi (gelen)"><input name="adet" className="girdi" inputMode="numeric" required /></Alan>
             <Alan etiket="Birim maliyet (€, gelmiş)"><input name="birim_maliyet_eur" className="girdi" inputMode="decimal" required /></Alan>
-            <Alan etiket="Minimum stok"><input name="min_stok" className="girdi" inputMode="numeric" defaultValue={5} /></Alan>
+            <Alan etiket="Uyarı sınırı (minimum stok — gerçek stok değil)"><input name="min_stok" className="girdi" inputMode="numeric" defaultValue={5} /></Alan>
             <Alan etiket="Açıklama (Türkçe)" className="md:col-span-3"><textarea name="aciklama_tr" className="girdi" rows={2} placeholder="Ölçü, uyumlu motor tipi, malzeme…" /></Alan>
             <Alan etiket="Açıklama (Arnavutça)" className="md:col-span-3"><textarea name="aciklama_sq" className="girdi" rows={2} /></Alan>
             <Alan etiket="Ürün fotoğrafı (zorunlu, beyaz zemin en iyisi)" className="md:col-span-3"><input type="file" name="dosya" accept="image/*" className="girdi" required /></Alan>

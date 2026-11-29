@@ -66,7 +66,7 @@ export default async function UrunDetay({ params, searchParams }: { params: Prom
               <Alan etiket="Ad (Türkçe)"><input name="ad_tr" className="girdi" defaultValue={u.ad_tr} required /></Alan>
               <Alan etiket="Ad (Arnavutça)"><input name="ad_sq" className="girdi" defaultValue={u.ad_sq} /></Alan>
               <Alan etiket="Liste satış fiyatı (€)"><input name="liste_fiyat_eur" className="girdi" inputMode="decimal" defaultValue={u.liste_fiyat_eur ?? ""} /></Alan>
-              <Alan etiket="Minimum stok"><input name="min_stok" className="girdi" inputMode="numeric" defaultValue={u.min_stok} /></Alan>
+              <Alan etiket="Uyarı sınırı (minimum stok — gerçek stok değil)"><input name="min_stok" className="girdi" inputMode="numeric" defaultValue={u.min_stok} /></Alan>
               <Alan etiket="Açıklama (Türkçe)" className="md:col-span-2"><textarea name="aciklama_tr" className="girdi" rows={3} defaultValue={u.aciklama_tr} /></Alan>
               <Alan etiket="Açıklama (Arnavutça)" className="md:col-span-2"><textarea name="aciklama_sq" className="girdi" rows={3} defaultValue={u.aciklama_sq} /></Alan>
               <input type="hidden" name="birim" value={u.birim} />
