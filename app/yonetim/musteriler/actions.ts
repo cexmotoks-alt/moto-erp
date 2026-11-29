@@ -45,3 +45,12 @@ export async function bayiGirisiAc(f: FormData) {
     return hesapAc({ email: formMetin(f, "email"), sifre: formMetin(f, "sifre"), ad: formMetin(f, "ad_kisi") || formMetin(f, "bayi_ad"), rol: "bayi", musteriId, dil: formMetin(f, "dil") || "sq" });
   });
 }
+
+export async function bayiKuraliKaydet(f: FormData) {
+  await yoneticiSart();
+  await calistir("/yonetim/musteriler", async () => {
+    const tur = formMetin(f, "tur");
+    await rpc("bayi_kural_kaydet", { p_musteri: formMetin(f, "musteri_id"), p_urun: formMetin(f, "urun_id"), p_tur: tur });
+    return tur ? "Bayiye özel satış şekli kaydedildi" : "Bayiye özel kural kaldırıldı (ürünün kendi ayarı geçerli)";
+  });
+}

@@ -1423,17 +1423,53 @@ end $$;
 
 -- >>> supabase/migrations/20261129000008_bayi_odeme_turu_yonetici.sql
 -- =====================================================================
--- Moto ERP — 8. Bayiye satış şekli MALA bağlı: yönetici ürüne nakit / veresiye / konsinye der,
--- bayi katalogda ve siparişte görür, bayi seçemez. (Ör. x-y-z konsinye, a-b-c nakit.)
+-- Moto ERP — 8. Bayiye satış şekli: yönetici ürüne (ve istenirse bayi+ürüne özel) nakit / veresiye / konsinye der,
+-- bayi katalogda ve siparişte görür, bayi seçemez. (Ör. x-y-z konsinye, a-b-c nakit; bayi Y için a nakit yerine veresiye.)
 -- =====================================================================
 alter table urunler add column if not exists bayi_odeme_turu text not null default 'konsinye' check (bayi_odeme_turu in ('konsinye', 'pesin', 'veresiye'));
 alter table bayi_siparis_kalemleri add column if not exists tur text check (tur in ('konsinye', 'pesin', 'veresiye'));
 
--- Sipariş kalemi yazılırken türü üründen alır (bayi ya da arayüz değiştiremez)
+-- Bayiye özel kural: hangi bayiye hangi mal nakit / veresiye / konsinye. Kural yoksa ürünün kendi ayarı geçerli.
+create table if not exists bayi_urun_kurallari (
+  musteri_id uuid not null references musteriler(id) on delete cascade,
+  urun_id uuid not null references urunler(id) on delete cascade,
+  tur text not null check (tur in ('konsinye', 'pesin', 'veresiye')),
+  primary key (musteri_id, urun_id)
+);
+alter table bayi_urun_kurallari enable row level security;
+drop policy if exists yonetici_hepsi on bayi_urun_kurallari;
+drop policy if exists ortak_okur on bayi_urun_kurallari;
+create policy yonetici_hepsi on bayi_urun_kurallari for all to authenticated using (yonetici_mi()) with check (yonetici_mi());
+create policy ortak_okur on bayi_urun_kurallari for select to authenticated using (benim_rolum() = 'ortak');
+drop trigger if exists bayi_urun_kurallari_kayit on bayi_urun_kurallari;
+create trigger bayi_urun_kurallari_kayit after insert or update or delete on bayi_urun_kurallari for each row execute function islem_kaydet();
+grant select, insert, update, delete on bayi_urun_kurallari to authenticated, service_role;
+revoke all on bayi_urun_kurallari from anon;
+
+-- Yönetici kural koyar; p_tur boşsa bayiye özel kural kalkar (ürünün kendi ayarına dönülür)
+create or replace function bayi_kural_kaydet(p_musteri uuid, p_urun uuid, p_tur text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform yonetici_sart();
+  if coalesce(p_tur, '') = '' then
+    delete from bayi_urun_kurallari where musteri_id = p_musteri and urun_id = p_urun;
+  else
+    if p_tur not in ('konsinye', 'pesin', 'veresiye') then raise exception 'Geçersiz satış şekli'; end if;
+    insert into bayi_urun_kurallari (musteri_id, urun_id, tur) values (p_musteri, p_urun, p_tur)
+    on conflict (musteri_id, urun_id) do update set tur = excluded.tur;
+  end if;
+end $$;
+revoke execute on function bayi_kural_kaydet from public, anon;
+grant execute on function bayi_kural_kaydet to authenticated, service_role;
+
+-- Sipariş kalemi yazılırken türü belirler (bayi ya da arayüz değiştiremez): bayiye özel kural, yoksa ürün ayarı
 create or replace function bayi_kalem_tur_ata() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  new.tur := (select bayi_odeme_turu from urunler where id = new.urun_id);
+  new.tur := coalesce(
+    (select k.tur from bayi_urun_kurallari k join bayi_siparisleri bs on bs.musteri_id = k.musteri_id
+      where bs.id = new.siparis_id and k.urun_id = new.urun_id),
+    (select bayi_odeme_turu from urunler where id = new.urun_id));
   return new;
 end $$;
 drop trigger if exists bayi_kalem_tur_ata on bayi_siparis_kalemleri;
@@ -1442,10 +1478,12 @@ create trigger bayi_kalem_tur_ata before insert on bayi_siparis_kalemleri for ea
 -- Mevcut (türsüz) kalemleri üründeki türle doldur
 update bayi_siparis_kalemleri k set tur = u.bayi_odeme_turu from urunler u where u.id = k.urun_id and k.tur is null;
 
--- Bayi katalogu için: ürün -> satış şekli
+-- Bayi katalogu için: ürün -> satış şekli (bu bayiye özel kural varsa o)
 create or replace function bayi_odeme_turleri() returns jsonb
 language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_object_agg(u.id, u.bayi_odeme_turu), '{}'::jsonb) from urunler u where u.aktif and bayi_sart() is not null
+  select coalesce(jsonb_object_agg(u.id, coalesce(k.tur, u.bayi_odeme_turu)), '{}'::jsonb)
+  from urunler u left join bayi_urun_kurallari k on k.urun_id = u.id and k.musteri_id = bayi_sart()
+  where u.aktif and bayi_sart() is not null
 $$;
 revoke execute on function bayi_odeme_turleri from public, anon;
 grant execute on function bayi_odeme_turleri to authenticated, service_role;

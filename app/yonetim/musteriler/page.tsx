@@ -2,15 +2,19 @@ import { Acilir, Alan, Bildirim, Baslik, Bos, Kart, ParaSec, Rozet } from "@/com
 import { eur, yuzde } from "@/lib/bicim";
 import { profilAl } from "@/lib/oturum";
 import { servisIstemcisi, supabase } from "@/lib/supabase/sunucu";
-import { bayiGirisiAc, musteriKaydet, tahsilatGir } from "./actions";
+import { bayiGirisiAc, bayiKuraliKaydet, musteriKaydet, tahsilatGir } from "./actions";
+
+const TUR: Record<string, string> = { pesin: "Nakit", veresiye: "Veresiye", konsinye: "Konsinye" };
 
 export default async function Musteriler({ searchParams }: { searchParams: Promise<{ ok?: string; hata?: string }> }) {
   const ara = await searchParams;
   const p = (await profilAl())!;
   const db = await supabase();
-  const [{ data: musteriler }, { data: bakiye }] = await Promise.all([
+  const [{ data: musteriler }, { data: bakiye }, { data: kurallar }, { data: urunler }] = await Promise.all([
     db.from("musteriler").select("*").order("tip").order("ad"),
     db.from("musteri_bakiyeleri").select("*"),
+    db.from("bayi_urun_kurallari").select("musteri_id, urun_id, tur, musteri:musteriler(ad), urun:urunler(kod, ad_tr, bayi_odeme_turu)"),
+    db.from("urunler").select("id, kod, ad_tr, bayi_odeme_turu").eq("aktif", true).order("kod"),
   ]);
   const b = new Map((bakiye ?? []).map((x) => [x.musteri_id, x]));
   const yonetici = p.rol === "yonetici";
@@ -91,6 +95,21 @@ export default async function Musteriler({ searchParams }: { searchParams: Promi
               </form>
             </Acilir>
           )}
+          <Acilir baslik="Bayiye özel satış şekli (hangi bayiye hangi mal nakit / veresiye / konsinye)">
+            <form action={bayiKuraliKaydet} className="grid grid-cols-2 gap-2">
+              <Alan etiket="Bayi" className="col-span-2"><select name="musteri_id" className="girdi" required><option value="">— seçin —</option>{(musteriler ?? []).filter((m) => m.tip === "bayi").map((m) => <option key={m.id} value={m.id}>{m.ad}</option>)}</select></Alan>
+              <Alan etiket="Ürün" className="col-span-2"><select name="urun_id" className="girdi" required><option value="">— seçin —</option>{(urunler ?? []).map((u) => <option key={u.id} value={u.id}>{u.kod} · {u.ad_tr} (genel: {TUR[u.bayi_odeme_turu]})</option>)}</select></Alan>
+              <Alan etiket="Bu bayiye satış şekli" className="col-span-2"><select name="tur" className="girdi"><option value="pesin">Nakit</option><option value="veresiye">Veresiye</option><option value="konsinye">Konsinye</option><option value="">Özel kuralı kaldır (ürünün genel ayarı)</option></select></Alan>
+              <div className="col-span-2"><button className="btn">Kaydet</button></div>
+            </form>
+            {(kurallar ?? []).length > 0 && (
+              <table className="tablo mt-3"><thead><tr><th>Bayi</th><th>Ürün</th><th>Bu bayiye</th><th>Genel</th></tr></thead>
+                <tbody>{(kurallar ?? []).map((k) => {
+                  const u = k.urun as unknown as { kod: string; ad_tr: string; bayi_odeme_turu: string };
+                  return <tr key={`${k.musteri_id}${k.urun_id}`}><td>{(k.musteri as unknown as { ad: string }).ad}</td><td>{u.kod} · {u.ad_tr}</td><td><Rozet ton="uyari">{TUR[k.tur]}</Rozet></td><td className="alt-metin">{TUR[u.bayi_odeme_turu]}</td></tr>;
+                })}</tbody></table>
+            )}
+          </Acilir>
           <Acilir baslik="+ Tahsilat gir">
             <form action={tahsilatGir} className="grid grid-cols-2 gap-2">
               <Alan etiket="Müşteri / bayi" className="col-span-2"><select name="musteri_id" className="girdi" required><option value="">— seçin —</option>{(musteriler ?? []).map((m) => <option key={m.id} value={m.id}>{m.ad} (borç {eur(b.get(m.id)?.kalan_borc_eur)})</option>)}</select></Alan>
