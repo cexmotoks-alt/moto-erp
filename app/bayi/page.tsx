@@ -57,8 +57,6 @@ export default async function Katalog({ searchParams }: { searchParams: Promise<
             ))}
           </div>
           <div className="kart sticky bottom-3 flex flex-wrap items-end gap-3">
-            <label className="alan"><span>{t.siparisTuru}</span>
-              <select name="tur" className="girdi"><option value="konsinye">{t.konsinye}</option><option value="pesin">{t.pesin}</option><option value="veresiye">{t.veresiye}</option></select></label>
             <label className="alan flex-1"><span>{t.not}</span><input name="notlar" className="girdi" maxLength={500} /></label>
             <button className="btn">{t.gonder}</button>
           </div>

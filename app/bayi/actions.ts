@@ -20,7 +20,7 @@ export async function siparisVer(f: FormData) {
       kalemler.push({ urun_id: k.slice(5), adet });
     }
     if (!kalemler.length) throw new Error(t.bos);
-    const kod = await rpc<string>("bayi_siparis_ver", { p_kalemler: kalemler, p_tur: formMetin(f, "tur") || "konsinye", p_notlar: formMetin(f, "notlar") });
+    const kod = await rpc<string>("bayi_siparis_ver", { p_kalemler: kalemler, p_tur: "konsinye", /* ödeme türünü bayi değil yönetici seçer (onay ekranında, kalem bazında) */ p_notlar: formMetin(f, "notlar") });
     return `${kod} — ${t.siparisAlindi}`;
   }, () => "/bayi/siparislerim");
 }
