@@ -56,7 +56,11 @@ export async function partiyeUrunEkle(f: FormData) {
     }
     if (fotoVar) await fotoKaydet(urunId, dosya as File);
 
-    const kur = para === "EUR" ? 1 : await rpc<number>("kur_al", { p_para: para });
+    let kur = 1;
+    if (para !== "EUR") {
+      try { kur = await rpc<number>("kur_al", { p_para: para }); }
+      catch { throw new Error(`${para} kuru henüz yok. Finans sayfasında "Döviz bozdurdum" ile bir kez euro bozdurmanızı girin (ör. 2200 € → 123000 ${para}). Sonra kur kendiliğinden kullanılır, bir sonraki bozdurmaya kadar değişmez.`); }
+    }
     const { error } = await db.from("satin_alma_kalemleri").insert({ siparis_id: sip.id, urun_id: urunId, adet, birim_fiyat: fiyat, para, kur });
     if (error) throw new Error(error.message);
     return `${yeni ? "Yeni ürün açıldı ve " : ""}partiye eklendi (${adet} adet). Stok parti kapanınca girer.`;
