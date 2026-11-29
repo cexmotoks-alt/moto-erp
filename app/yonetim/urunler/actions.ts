@@ -14,6 +14,8 @@ function urunVerisi(f: FormData) {
     liste_fiyat_eur: fiyat === "" ? null : formSayi(f, "liste_fiyat_eur"),
     min_stok: formSayi(f, "min_stok", 5), birim: formMetin(f, "birim") || "adet",
   };
+  const bt = formMetin(f, "bayi_odeme_turu");
+  if (["konsinye", "pesin", "veresiye"].includes(bt)) v.bayi_odeme_turu = bt;
   const kod = formMetin(f, "kod");
   if (kod) v.kod = kod.toUpperCase();
   if (!v.ad_tr) throw new Error("Ürün adı (TR) zorunlu");
@@ -116,5 +118,15 @@ export async function acilisStoguGir(f: FormData) {
       p_aciklama: formMetin(f, "aciklama") || "Açılış stoğu",
     });
     return `Stok girişi yapıldı (${kod})`;
+  });
+}
+
+export async function bayiOdemeTuruKaydet(f: FormData) {
+  await yoneticiSart();
+  const tur = formMetin(f, "bayi_odeme_turu");
+  await calistir("/yonetim/urunler", async () => {
+    if (!["konsinye", "pesin", "veresiye"].includes(tur)) throw new Error("Geçersiz satış şekli");
+    await tabloYaz("urunler", "update", { bayi_odeme_turu: tur }, formMetin(f, "id"));
+    return "Bayiye satış şekli kaydedildi";
   });
 }

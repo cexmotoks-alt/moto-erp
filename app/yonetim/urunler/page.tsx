@@ -5,7 +5,7 @@ import { eur } from "@/lib/bicim";
 import { Kategori, kategoriAgaci } from "@/lib/kategori";
 import { profilAl } from "@/lib/oturum";
 import { medyaUrl, supabase } from "@/lib/supabase/sunucu";
-import { urunEkle } from "./actions";
+import { bayiOdemeTuruKaydet, urunEkle } from "./actions";
 
 type Ara = { ok?: string; hata?: string; filtre?: string; q?: string; kategori?: string };
 
@@ -14,7 +14,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
   const p = (await profilAl())!;
   const db = await supabase();
   const [{ data: urunler }, { data: kat }, { data: stok }] = await Promise.all([
-    db.from("urunler").select("id, kod, ad_tr, ad_sq, kategori_id, liste_fiyat_eur, aktif, ana_gorsel_id, medya:medya!urunler_ana_gorsel_fk(yol)").order("kod"),
+    db.from("urunler").select("id, kod, ad_tr, ad_sq, kategori_id, liste_fiyat_eur, aktif, bayi_odeme_turu, ana_gorsel_id, medya:medya!urunler_ana_gorsel_fk(yol)").order("kod"),
     db.from("kategoriler").select("*"),
     db.from("stok_durumu").select("urun_id, depo, konsinye, kritik"),
   ]);
@@ -70,7 +70,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
         </form>
         {liste.length === 0 ? <Bos>Ürün bulunamadı.</Bos> : (
           <div className="tablo-kap"><table className="tablo">
-            <thead><tr><th></th><th>Kod</th><th>Ürün</th><th>Kategori</th><th className="sag">Fiyat</th><th className="sag">Depo</th><th className="sag">Konsinye</th><th>Durum</th></tr></thead>
+            <thead><tr><th></th><th>Kod</th><th>Ürün</th><th>Kategori</th><th className="sag">Fiyat</th><th className="sag">Depo</th><th className="sag">Konsinye</th><th>Bayiye satış</th><th>Durum</th></tr></thead>
             <tbody>{liste.map((u) => {
               const s = stokMap.get(u.id);
               const g = (u.medya as unknown as { yol: string } | null)?.yol;
@@ -83,6 +83,11 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
                   <td className="sag">{eur(u.liste_fiyat_eur)}</td>
                   <td className="sag">{s?.depo ?? 0}{s?.kritik && u.aktif ? " ⚠" : ""}</td>
                   <td className="sag">{s?.konsinye ?? 0}</td>
+                  <td>{p.rol === "yonetici" ? (
+                    <form action={bayiOdemeTuruKaydet} className="flex gap-1"><input type="hidden" name="id" value={u.id} />
+                      <select name="bayi_odeme_turu" className="girdi w-28" defaultValue={u.bayi_odeme_turu}><option value="pesin">Nakit</option><option value="veresiye">Veresiye</option><option value="konsinye">Konsinye</option></select>
+                      <button className="btn btn-ikincil btn-kucuk">Kaydet</button></form>
+                  ) : <Rozet>{({ pesin: "Nakit", veresiye: "Veresiye", konsinye: "Konsinye" } as Record<string, string>)[u.bayi_odeme_turu]}</Rozet>}</td>
                   <td>{u.aktif ? <Rozet ton="basari">Satışta</Rozet> : !u.ana_gorsel_id ? <Rozet ton="uyari">Görsel yok</Rozet> : <Rozet>Pasif</Rozet>}</td>
                 </tr>
               );

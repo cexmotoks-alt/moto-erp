@@ -17,7 +17,7 @@ export const SOZLUK = {
     katalogAlt: "Size özel indirimli fiyatlar. Adetleri yazıp siparişi gönderin.",
     ara: "Ürün ara", tumKategoriler: "Tüm kategoriler", filtrele: "Filtrele",
     liste: "Liste fiyatı", sizin: "Sizin fiyatınız", stok: "Stok", var: "Var", az: "Az", yok: "Yok", adet: "Adet",
-    uyumlu: "Uyumlu modeller", siparisTuru: "Sipariş türü", konsinye: "Konsinye", pesin: "Peşin", veresiye: "Vadeli",
+    uyumlu: "Uyumlu modeller", siparisTuru: "Sipariş türü", konsinye: "Konsinye", pesin: "Nakit", veresiye: "Veresiye",
     not: "Not", gonder: "Siparişi gönder", bos: "Ürün yok.", siparisAlindi: "Siparişiniz alındı. Onaylanınca bilgilendirileceksiniz.",
     durum: { beklemede: "Beklemede", onaylandi: "Onaylandı", reddedildi: "Reddedildi", teslim_edildi: "Teslim edildi" },
     toplam: "Toplam", tarih: "Tarih", kod: "Kod", urunler: "Ürünler", yonetici: "Yönetici notu", siparisYok: "Henüz siparişiniz yok.",
