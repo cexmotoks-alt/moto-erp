@@ -476,7 +476,7 @@ komut("mockup-otomatik", "Görsel", "mockup-otomatik — yeni fotoğrafı olan h
   if (sonuclar.some((s) => s.durum.startsWith("hata"))) process.exitCode = 1;
 });
 
-komut("zincir-bekleyen", "Pazarlama", "zincir-bekleyen — mock-up'ı onaylanmış ama henüz içerik/ilan hazırlanmamış ürünler (otomatik pazarlama zinciri bunları işler)", async () => {
+komut("zincir-bekleyen", "Pazarlama", "zincir-bekleyen — mock-up'ı onaylanmış, Arnavutça çevirisi onay beklemeyen ama henüz içerik/ilan hazırlanmamış ürünler (otomatik pazarlama zinciri bunları işler)", async () => {
   const onayli = await sorgu(db().from("onay_kuyrugu").select("kaynak_id").eq("tur", "gorsel").eq("kaynak_tablo", "medya").eq("durum", "onaylandi"));
   const ids = (onayli as { kaynak_id: string }[]).map((x) => x.kaynak_id);
   if (!ids.length) return cikti({ urunler: [] }, "Zincir bekleyen ürün yok");
@@ -484,7 +484,12 @@ komut("zincir-bekleyen", "Pazarlama", "zincir-bekleyen — mock-up'ı onaylanmı
   const urunIds = [...new Set((md as { urun_id: string }[]).map((m) => m.urun_id))];
   const icerik = await sorgu(db().from("icerikler").select("urun_id").in("urun_id", urunIds));
   const yapilmis = new Set((icerik as { urun_id: string }[]).map((x) => x.urun_id));
-  const bekleyen = urunIds.filter((id) => !yapilmis.has(id));
+  // Arnavutça çeviri önerisi onay bekliyorsa içerik/ilan çeviri onaylanana kadar beklesin (başlık Arnavutça adla yazılsın)
+  const cevBek = await sorgu(db().from("onay_kuyrugu").select("kaynak_id").eq("kaynak_tablo", "ceviri_onerileri").eq("durum", "beklemede"));
+  const cevUrun = (cevBek as { kaynak_id: string }[]).length
+    ? new Set(((await sorgu(db().from("ceviri_onerileri").select("urun_id").in("id", (cevBek as { kaynak_id: string }[]).map((b) => b.kaynak_id)))) as { urun_id: string }[]).map((o) => o.urun_id))
+    : new Set<string>();
+  const bekleyen = urunIds.filter((id) => !yapilmis.has(id) && !cevUrun.has(id));
   const ur = bekleyen.length ? await sorgu(db().from("urunler").select("kod, ad_tr, liste_fiyat_eur").in("id", bekleyen)) : [];
   cikti({ urunler: ur }, ur.length ? (ur as { kod: string; ad_tr: string; liste_fiyat_eur: number | null }[]).map((u) => `${u.kod} ${u.ad_tr} · fiyat: ${eur(u.liste_fiyat_eur)}`).join("\n") : "Zincir bekleyen ürün yok");
 });
