@@ -9,12 +9,12 @@ export default async function Onay({ searchParams }: { searchParams: Promise<{ o
   const ara = await searchParams;
   const db = await supabase();
   const [{ data: bekleyen }, { data: gecmis }] = await Promise.all([
-    db.from("onay_kuyrugu").select("*").eq("durum", "beklemede").order("olusturma"),
-    db.from("onay_kuyrugu").select("*").neq("durum", "beklemede").order("karar_zamani", { ascending: false }).limit(20),
+    db.from("onay_kuyrugu").select("*").eq("durum", "beklemede").or("kaynak_tablo.is.null,kaynak_tablo.neq.bayi_siparisleri").order("olusturma"),
+    db.from("onay_kuyrugu").select("*").neq("durum", "beklemede").or("kaynak_tablo.is.null,kaynak_tablo.neq.bayi_siparisleri").order("karar_zamani", { ascending: false }).limit(20),
   ]);
   return (
     <>
-      <Baslik baslik="Onay kuyruğu" alt="Ajanların ve bayilerin hazırladığı işler. Onaylamadan hiçbiri stoğa, kasaya veya dışarıya yansımaz." />
+      <Baslik baslik="Onay kuyruğu" alt="Ajanların hazırladığı satış, içerik, görsel ve ilan taslakları (bayi siparişleri “Sipariş onay” bölümünde). Onaylamadan hiçbiri stoğa, kasaya veya dışarıya yansımaz." />
       <Bildirim ara={ara} />
       <Kart baslik={`Bekleyen (${bekleyen?.length ?? 0})`}>
         {(bekleyen ?? []).length === 0 ? <Bos>Onay bekleyen iş yok.</Bos> : (

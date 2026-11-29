@@ -1358,6 +1358,18 @@ begin
   return kid;
 end $$;
 
+
+-- Kasaya yazılan HER çıkış (mal kabul masrafı, hızlı alım, ödeme, gider...) bakiye yetmiyorsa reddedilir.
+-- Böylece hangi ekrandan ya da komuttan gelirse gelsin kasa kontrolsüz düşmez.
+create or replace function kasa_cikis_kontrol() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.yon = 'cikis' then perform kasa_yeterli_mi(new.para, new.tutar); end if;
+  return new;
+end $$;
+drop trigger if exists kasa_cikis_kontrol on kasa_hareketleri;
+create trigger kasa_cikis_kontrol before insert on kasa_hareketleri for each row execute function kasa_cikis_kontrol();
+
 -- ---------- Kasa defteri: her para biriminin kendi akan bakiyesiyle ----------
 create or replace view kasa_defteri with (security_invoker = true) as
 select id, tarih, olusturma, kategori, aciklama, para, kur,

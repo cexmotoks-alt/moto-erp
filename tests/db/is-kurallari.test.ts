@@ -25,17 +25,26 @@ describe("Alım ve mal kabul", () => {
   it("hızlı alım stoğu artırır, nakliye birim maliyete eklenir, kasadan düşer", () => islemde(async (b) => {
     const k = await kur(b);
     const u = await k.urun("Kayış GY6 150");
+    await b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'sermaye', 500, 'EUR', 'Sermaye')`);
     await b.olarak("yonetici", k.yonetici, `select hizli_alim($1, $2, 20, 4, 'EUR', 30)`, [k.tedarikci, u]);
     const s = await stok(b, u);
     expect(s.depo).toBe(20);
     expect(Number(s.ortalama_maliyet_eur)).toBeCloseTo(4 + 30 / 20, 4); // 5,50 €
     const kasa = await b.tek(`select bakiye from kasa_bakiyeleri where para = 'EUR'`);
-    expect(Number(kasa.bakiye)).toBe(-(80 + 30));
+    expect(Number(kasa.bakiye)).toBe(500 - (80 + 30));
+  }));
+
+  it("kasada para yoksa hızlı alım reddedilir, stok girmez", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Para Yok Ürünü");
+    await expect(b.olarak("yonetici", k.yonetici, `select hizli_alim($1, $2, 20, 4, 'EUR', 30)`, [k.tedarikci, u])).rejects.toThrow(/Kasada yeterli EUR yok/);
+    expect((await b.tek(`select count(*)::int as n from stok_hareketleri where urun_id = $1`, [u])).n).toBe(0);
   }));
 
   it("eski sistemle aynı: 10×10 €, 8 geldi, navlun 20 + banka 1 → 15,125 €/ad (KDV hariç)", () => islemde(async (b) => {
     const k = await kur(b);
     const u = await k.urun("Ürün");
+    await b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'sermaye', 100, 'EUR', 'Sermaye')`);
     const sip = (await b.tek(`insert into satin_alma_siparisleri (tedarikci_id) values ($1) returning id`, [k.tedarikci])).id;
     const kalem = (await b.tek(`insert into satin_alma_kalemleri (siparis_id, urun_id, adet, birim_fiyat, para) values ($1, $2, 10, 10, 'EUR') returning id`, [sip, u])).id;
     const [r] = await b.olarak("yonetici", k.yonetici,
@@ -51,6 +60,7 @@ describe("Alım ve mal kabul", () => {
     const k = await kur(b);
     const a = await k.urun("A");
     const bb = await k.urun("B");
+    await b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'sermaye', 100, 'EUR', 'Sermaye')`);
     const svk = (await b.tek(`insert into sevkiyatlar (aciklama) values ('karma') returning id`)).id;
     const siparis = async (u: string, fiyat: number) => {
       const s = (await b.tek(`insert into satin_alma_siparisleri (tedarikci_id, sevkiyat_id) values ($1, $2) returning id`, [k.tedarikci, svk])).id;
