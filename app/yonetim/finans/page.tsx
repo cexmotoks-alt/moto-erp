@@ -12,7 +12,7 @@ export default async function Finans({ searchParams }: { searchParams: Promise<{
   const p = (await profilAl())!;
   const yonetici = p.rol === "yonetici";
   const db = await supabase();
-  const [{ data: kasa }, { data: hareket }, { data: kurlar }, { data: ozet }, { data: urunKar }, odemeler] = await Promise.all([
+  const [{ data: kasa }, { data: hareket, error: hareketHata }, { data: kurlar }, { data: ozet }, { data: urunKar }, odemeler] = await Promise.all([
     db.from("kasa_bakiyeleri").select("*"),
     db.from("kasa_defteri").select("*").order("tarih", { ascending: false }).order("olusturma", { ascending: false }).limit(60),
     db.from("kurlar").select("*").order("tarih", { ascending: false }).limit(10),
@@ -105,7 +105,7 @@ export default async function Finans({ searchParams }: { searchParams: Promise<{
 
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <Kart baslik="Kasa defteri (son 60 hareket)">
-          {(hareket ?? []).length === 0 ? <Bos>Hareket yok.</Bos> : (
+          {hareketHata ? <div role="alert" className="bildirim bildirim-hata">Kasa defteri yüklenemedi (veritabanı güncellemesi uygulanmamış olabilir): {hareketHata.message}</div> : (hareket ?? []).length === 0 ? <Bos>Hareket yok.</Bos> : (
             <div className="tablo-kap"><table className="tablo"><thead><tr><th>Tarih</th><th>Açıklama</th><th className="sag">Giriş</th><th className="sag">Çıkış</th><th className="sag">Bakiye</th><th>Para birimi</th></tr></thead>
               <tbody>{(hareket ?? []).map((h) => (
                 <tr key={h.id}><td>{tarih(h.tarih)}</td><td className="text-sm">{h.aciklama}<div className="alt-metin"><Rozet>{h.kategori}</Rozet></div></td>
