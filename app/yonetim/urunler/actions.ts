@@ -8,11 +8,15 @@ import { pazarlamaZinciriniBaslat } from "@/lib/mockup-tetik";
 
 function urunVerisi(f: FormData) {
   const fiyat = formMetin(f, "liste_fiyat_eur");
+  const toptan = formMetin(f, "toptan_fiyat_eur");
+  const koli = formMetin(f, "koli_adet");
   const v: Record<string, unknown> = {
     ad_tr: formMetin(f, "ad_tr"), ad_sq: formMetin(f, "ad_sq"),
     aciklama_tr: formMetin(f, "aciklama_tr"), aciklama_sq: formMetin(f, "aciklama_sq"),
     kategori_id: formMetin(f, "kategori_id") || null,
     liste_fiyat_eur: fiyat === "" ? null : formSayi(f, "liste_fiyat_eur"),
+    toptan_fiyat_eur: toptan === "" ? null : formSayi(f, "toptan_fiyat_eur"),
+    koli_adet: koli === "" ? null : Math.round(formSayi(f, "koli_adet")),
     min_stok: formSayi(f, "min_stok", 5), birim: formMetin(f, "birim") || "adet",
   };
   const bt = formMetin(f, "bayi_odeme_turu");

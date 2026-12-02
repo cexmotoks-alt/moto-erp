@@ -6,7 +6,7 @@ import { siparisVer } from "./actions";
 import { dilAl } from "./dil";
 
 type Urun = { urun_id: string; kod: string; ad_tr: string; ad_sq: string; aciklama_tr: string; aciklama_sq: string; kategori_tr: string | null; kategori_sq: string | null;
-  liste_fiyat_eur: number; bayi_fiyat_eur: number; stok_durumu: "var" | "az" | "yok"; gorsel_yol: string | null; uyumlu_modeller: string | null };
+  liste_fiyat_eur: number; bayi_fiyat_eur: number; stok_durumu: "var" | "az" | "yok"; gorsel_yol: string | null; uyumlu_modeller: string | null; koli_adet: number | null };
 
 export default async function Katalog({ searchParams }: { searchParams: Promise<{ ok?: string; hata?: string; q?: string; k?: string }> }) {
   await rolSart("bayi");
@@ -44,6 +44,7 @@ export default async function Katalog({ searchParams }: { searchParams: Promise<
                   <div className="alt-metin font-mono text-xs">{u.kod} · {kat(u)}</div>
                   <h2 className="font-semibold leading-tight">{ad(u)}</h2>
                   {tur[u.urun_id] && <span className={`rozet w-fit ${tur[u.urun_id] === "konsinye" ? "rozet-uyari" : "rozet-basari"}`}>{t[tur[u.urun_id]]}</span>}
+                  {u.koli_adet && <p className="alt-metin text-xs">{t.koli}: {u.koli_adet}</p>}
                   {u.uyumlu_modeller && <p className="alt-metin text-xs">{t.uyumlu}: {u.uyumlu_modeller}</p>}
                   <div className="mt-auto flex items-end justify-between gap-2">
                     <div>

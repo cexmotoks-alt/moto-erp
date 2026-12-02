@@ -29,9 +29,9 @@ export default async function YonetimLayout({ children }: { children: React.Reac
   const menu = MENU.filter((m) => !m.sadeceYonetici || p.rol === "yonetici");
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="border-b border-[var(--cizgi)] bg-[var(--yuzey)] md:sticky md:top-0 md:flex md:h-screen md:w-60 md:shrink-0 md:flex-col md:border-b-0 md:border-r">
+      <aside className="print:hidden border-b border-[var(--cizgi)] bg-[var(--yuzey)] md:sticky md:top-0 md:flex md:h-screen md:w-60 md:shrink-0 md:flex-col md:border-b-0 md:border-r">
         <div className="flex items-center justify-between px-4 py-3 md:block md:py-5">
-          <Link href="/yonetim" className="text-lg font-bold">Moto <span style={{ color: "var(--vurgu)" }}>ERP</span></Link>
+          <Link href="/yonetim" className="text-lg font-bold">CEX <span style={{ color: "var(--vurgu)" }}>Moto</span></Link>
           <div className="alt-metin md:mt-1">{p.ad || p.email} · {p.rol === "yonetici" ? "Yönetici" : "Ortak (salt okunur)"}</div>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-2 pb-2 md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto md:overflow-x-hidden md:px-3" aria-label="Yönetim menüsü">

@@ -42,6 +42,21 @@ describe("Roller ve gizlilik", () => {
     expect(JSON.stringify(kat)).not.toMatch(/maliyet|16\.0/);
   }));
 
+  it("toptan fiyat girilince bayi onu görür; ürün kodu = model no + toptan fiyat; koli adedi görünür", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Kask", 85);
+    await b.q(`update urunler set kod = '101', toptan_fiyat_eur = 62.5, koli_adet = 6 where id = $1`, [u]);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 10, 40)`, [u]);
+    const kat = await b.olarak("bayi", k.bayi, `select * from bayi_katalog()`);
+    expect(kat[0].kod).toBe("101-06250");
+    expect(Number(kat[0].bayi_fiyat_eur)).toBe(62.5); // indirim oranı değil, sabit toptan fiyat
+    expect(kat[0].koli_adet).toBe(6);
+    await b.q(`update urunler set toptan_fiyat_eur = null where id = $1`, [u]);
+    const kat2 = await b.olarak("bayi", k.bayi, `select * from bayi_katalog()`);
+    expect(kat2[0].kod).toBe("101");
+    expect(Number(kat2[0].bayi_fiyat_eur)).toBe(68); // toptan yoksa eski kural: 85 × (1 − %20)
+  }));
+
   it("bayi sipariş verir → onay kuyruğuna düşer → yönetici onaylar → konsinye stok bayiye geçer", () => islemde(async (b) => {
     const k = await kur(b);
     const u = await k.urun("Buf", 5);
