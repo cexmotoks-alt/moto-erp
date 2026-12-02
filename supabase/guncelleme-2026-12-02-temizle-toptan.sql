@@ -140,8 +140,8 @@ revoke execute on function bayi_fiyati, bayi_katalog from public, anon;
 grant execute on function bayi_fiyati, bayi_katalog to authenticated, service_role;
 
 -- ---------- 2) Deneme verisini temizle ----------
-update profiller set musteri_id = null;
 delete from auth.users where id in (select id from profiller where rol is distinct from 'yonetici');
+update profiller set musteri_id = null where rol = 'yonetici';
 truncate onay_kuyrugu, ceviri_onerileri, kampanya_urunleri, kampanyalar, icerikler, ilanlar,
   bayi_siparis_kalemleri, bayi_siparisleri, bayi_urun_kurallari, bayi_kategori_kurallari,
   tahsilatlar, stok_hareketleri, satis_kalemleri, satislar, kasa_hareketleri, odemeler,
