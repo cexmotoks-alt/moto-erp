@@ -5,7 +5,7 @@ export default async function Giris({ searchParams }: { searchParams: Promise<{ 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 px-4">
       <div>
-        <h1 className="sayfa-baslik">Moto ERP</h1>
+        <h1 className="sayfa-baslik">CEX Moto</h1>
         <p className="alt-metin mt-1">Giriş yapın · Hyni në llogari</p>
       </div>
       {hata && <div role="alert" className="bildirim bildirim-hata">{hata}</div>}

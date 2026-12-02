@@ -54,7 +54,7 @@ function cikti(veri: unknown, metin?: string) { if (JSON_CIKTI) console.log(JSON
 const bulguYaz = (b: Bulgu[]) => b.map((x) => `${x.seviye === "KALDI" ? "✗" : x.seviye === "UYARI" ? "!" : "✓"} ${x.mesaj}`).join("\n");
 
 async function urunBul(kod: string) {
-  const u = await sorgu(db().from("urunler").select("id, kod, ad_tr, ad_sq, aktif, liste_fiyat_eur, kategori_id").ilike("kod", kod).maybeSingle());
+  const u = await sorgu(db().from("urunler").select("id, kod, ad_tr, ad_sq, aktif, liste_fiyat_eur, kategori_id").or(`kod.ilike.${kod},katalog_kodu.ilike.${kod}`).maybeSingle());
   if (!u) throw new OpsHatasi(`Ürün kodu bulunamadı: ${kod}. 'ops urun-bul <metin>' ile arayın.`);
   return u as { id: string; kod: string; ad_tr: string; ad_sq: string; aktif: boolean; liste_fiyat_eur: number | null; kategori_id: string | null };
 }
@@ -235,7 +235,7 @@ komut("urun-bilgi", "Stok", "urun-bilgi <KOD> [--maliyet] — içerik/ilan yazma
     gorseller: medya.map((m: { tur: string; kanal: string | null; yol: string; onayli: boolean; id: string }) => ({ ...m, url: url(m.yol), ana: m.id === tam.ana_gorsel_id })) };
   cikti(v, JSON.stringify(v, null, 2));
 });
-komut("urun-ekle", "Stok", "urun-ekle --ad-tr .. [--ad-sq ..] [--kod ..] [--kategori ad] [--fiyat ..] [--min-stok 5] [--aciklama-tr ..] [--aciklama-sq ..] --onaylandi (pasif açılır; görsel gelince satışa çıkar)", async (a) => {
+komut("urun-ekle", "Stok", "urun-ekle --ad-tr .. [--ad-sq ..] [--kod ..] [--kategori ad] [--fiyat ..] [--toptan ..] [--koli ..] [--min-stok 5] [--aciklama-tr ..] [--aciklama-sq ..] --onaylandi (pasif açılır; görsel gelince satışa çıkar)", async (a) => {
   onaySart(a);
   let kategori_id: string | null = null;
   const k = tek(a, "kategori", false);
@@ -247,9 +247,11 @@ komut("urun-ekle", "Stok", "urun-ekle --ad-tr .. [--ad-sq ..] [--kod ..] [--kate
   const v: Record<string, unknown> = { ad_tr: tek(a, "ad-tr"), ad_sq: tek(a, "ad-sq", false), aciklama_tr: tek(a, "aciklama-tr", false), aciklama_sq: tek(a, "aciklama-sq", false),
     kategori_id, min_stok: sayiAl(a, "min-stok", 5) };
   if (a.secenek["fiyat"]) v.liste_fiyat_eur = sayiAl(a, "fiyat");
+  if (a.secenek["toptan"]) v.toptan_fiyat_eur = sayiAl(a, "toptan");
+  if (a.secenek["koli"]) v.koli_adet = Math.round(sayiAl(a, "koli"));
   if (tek(a, "kod", false)) v.kod = tek(a, "kod").toUpperCase();
-  const r = await sorgu(db().from("urunler").insert(v).select("kod").single());
-  cikti(r, `Ürün açıldı: ${r.kod} (satışta değil — görsel ve fiyat gelince satışa açılır)`);
+  const r = await sorgu(db().from("urunler").insert(v).select("kod, katalog_kodu").single());
+  cikti(r, `Ürün açıldı: ${r.katalog_kodu} (satışta değil — görsel ve fiyat gelince satışa açılır)`);
 });
 
 // ===== Satış =====

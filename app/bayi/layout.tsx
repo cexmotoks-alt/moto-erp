@@ -10,7 +10,7 @@ export default async function BayiLayout({ children }: { children: React.ReactNo
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 border-b border-[var(--cizgi)] bg-[var(--yuzey)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <Link href="/bayi" className="text-lg font-bold">Moto <span style={{ color: "var(--vurgu)" }}>ERP</span> <span className="alt-metin font-normal">· {p.ad || p.email}</span></Link>
+          <Link href="/bayi" className="text-lg font-bold">CEX <span style={{ color: "var(--vurgu)" }}>Moto</span> <span className="alt-metin font-normal">· {p.ad || p.email}</span></Link>
           <nav className="flex flex-wrap items-center gap-1 text-sm font-medium" aria-label="Bayi menüsü">
             <Link className="rounded-lg px-3 py-2 hover:bg-[var(--yuzey-2)]" href="/bayi">{t.katalog}</Link>
             <Link className="rounded-lg px-3 py-2 hover:bg-[var(--yuzey-2)]" href="/bayi/siparislerim">{t.siparislerim}</Link>
