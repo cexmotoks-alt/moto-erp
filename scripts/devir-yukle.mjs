@@ -24,7 +24,7 @@ const MUSTERILER = [
   ["MUS-011", "BM Mehmet"], ["MUS-012", "BM Motors", "bayi"], ["MUS-013", "Moto Erol", "bayi"], ["MUS-015", "Hostel 8"],
   ["MUS-016", "Ünal Topçu"], ["MUS-017", "Furkan abi"], ["MUS-018", "Mete"], ["MUS-019", "+383 44 375 248"],
 ];
-const BAYI_LIMIT = 1000;
+const BAYI_LIMIT = { "BM Motors": 2000, "Moto Erol": 1000 }; // kullanıcı kararı 02.12.2026
 const KATEGORI_SQ = { "Elektronik": "Elektronikë", "Motor aksesuarı": "Aksesorë motori", "Giyim ve yağmurluk": "Veshje dhe mushama", "Kask": "Helmeta", "Koruma": "Mbrojtëse" };
 const KURLAR = [{ tarih: "2026-11-26", para: "TRY", eur_karsiligi: 55.7895, kaynak: "bozdurma", aciklama: "Son gerçek bozdurma (26.11.2026)" }];
 const ODEMELER = [
@@ -114,7 +114,7 @@ adim(`${n} ürüne açılış stoğu`);
 
 const ver = plan.veresiye;
 const musteri = new Map((await db.ekle("musteriler", MUSTERILER.map(([kod, ad, tip]) => ({
-  kod, ad, tip: tip ?? "perakende", konsinye_limit_eur: tip === "bayi" ? BAYI_LIMIT : 0, acilis_borc_eur: ver[ad] ?? 0,
+  kod, ad, tip: tip ?? "perakende", konsinye_limit_eur: BAYI_LIMIT[ad] ?? 0, acilis_borc_eur: ver[ad] ?? 0,
   notlar: ver[ad] ? `${NOT}: açılış borcu ${ver[ad]} €` : "",
 })))).map((m) => [m.ad, m.id]));
 for (const ad of Object.keys(ver)) if (!musteri.has(ad)) throw new Error(`Veresiye müşterisi listede yok: ${ad}`);
