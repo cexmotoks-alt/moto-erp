@@ -3,7 +3,7 @@ import { tabloYaz } from "@/lib/aksiyon";
 import { servisIstemcisi } from "@/lib/supabase/sunucu";
 
 /** Panel girişi açar (Supabase hesabı + profil). Çağırmadan önce yönetici kontrolü yapılmış olmalı. */
-export async function hesapAc(v: { email: string; sifre: string; ad: string; rol: "yonetici" | "ortak" | "bayi"; musteriId?: string | null; dil?: string }) {
+export async function hesapAc(v: { email: string; sifre: string; ad: string; rol: "yonetici" | "ortak" | "bayi" | "kasiyer"; musteriId?: string | null; dil?: string }) {
   if (!v.email) throw new Error("E-posta zorunlu");
   if (v.sifre.length < 10) throw new Error("Geçici şifre en az 10 karakter olmalı");
   if (v.rol === "bayi" && !v.musteriId) throw new Error("Bayi seçilmedi");

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { supabase } from "./supabase/sunucu";
 
-export type Rol = "yonetici" | "ortak" | "bayi";
+export type Rol = "yonetici" | "ortak" | "bayi" | "kasiyer";
 export interface Profil {
   id: string;
   rol: Rol | null;

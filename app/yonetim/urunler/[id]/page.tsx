@@ -67,6 +67,7 @@ export default async function UrunDetay({ params, searchParams }: { params: Prom
               <Alan etiket="Ad (Arnavutça)"><input name="ad_sq" className="girdi" defaultValue={u.ad_sq} /></Alan>
               <Alan etiket="Perakende fiyat (€)"><input name="liste_fiyat_eur" className="girdi" inputMode="decimal" defaultValue={u.liste_fiyat_eur ?? ""} /></Alan>
               <Alan etiket="Toptan fiyat (€) — ürün koduna eklenir"><input name="toptan_fiyat_eur" className="girdi" inputMode="decimal" defaultValue={u.toptan_fiyat_eur ?? ""} /></Alan>
+              <Alan etiket="Kutudaki barkod (varsa; yoksa boş bırakın)"><input name="barkod" className="girdi font-mono" inputMode="numeric" defaultValue={u.barkod ?? ""} placeholder="okuyucuyla okutun" /></Alan>
               <Alan etiket="Koli içi adet"><input name="koli_adet" className="girdi" inputMode="numeric" defaultValue={u.koli_adet ?? ""} /></Alan>
               <Alan etiket="Bayiye satış şekli"><select name="bayi_odeme_turu" className="girdi" defaultValue={u.bayi_odeme_turu}><option value="pesin">Nakit</option><option value="veresiye">Veresiye</option><option value="konsinye">Konsinye</option></select></Alan>
               <Alan etiket="Uyarı sınırı (minimum stok — gerçek stok değil)"><input name="min_stok" className="girdi" inputMode="numeric" defaultValue={u.min_stok} /></Alan>

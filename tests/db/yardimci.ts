@@ -3,7 +3,7 @@ import { Pool, PoolClient } from "pg";
 export const DB_URL = process.env.TEST_DB_URL ?? "postgresql://postgres@127.0.0.1:54330/moto_erp_test";
 export const havuz = new Pool({ connectionString: DB_URL, max: 4 });
 
-export type Rol = "yonetici" | "ortak" | "bayi" | "servis" | "anonim";
+export type Rol = "yonetici" | "ortak" | "bayi" | "kasiyer" | "servis" | "anonim";
 
 /** Her test kendi işleminde (transaction) çalışır ve sonunda geri alınır. */
 export async function islemde(fn: (c: Baglanti) => Promise<void>) {

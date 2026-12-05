@@ -23,7 +23,7 @@ s.on("pageerror", (e) => hatalar.push(e.message));
 // --- Yönetici ---
 await giris(s, "yonetici@demo.local", "DemoYonetici-2026");
 kontrol("yönetici girişte panoya yönlendi", s.url().endsWith("/yonetim"), s.url());
-for (const yol of ["/yonetim", "/yonetim/onay", "/yonetim/urunler", "/yonetim/kategoriler", "/yonetim/stok", "/yonetim/satin-alma", "/yonetim/tedarikciler", "/yonetim/satis", "/yonetim/musteriler", "/yonetim/finans", "/yonetim/kullanicilar"]) {
+for (const yol of ["/yonetim", "/yonetim/onay", "/yonetim/urunler", "/yonetim/kategoriler", "/yonetim/stok", "/yonetim/satin-alma", "/yonetim/tedarikciler", "/yonetim/satis", "/yonetim/musteriler", "/yonetim/finans", "/yonetim/kullanicilar", "/yonetim/etiket", "/kasa"]) {
   const r = await s.goto(URL + yol);
   const metin = await s.textContent("body");
   kontrol(`yönetici ${yol}`, r.status() === 200 && !/Application error|Unhandled Runtime Error|Internal Server Error/.test(metin), `HTTP ${r.status()}`);

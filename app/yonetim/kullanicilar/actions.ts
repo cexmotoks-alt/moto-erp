@@ -7,7 +7,8 @@ import { yoneticiSart } from "@/lib/oturum";
 export async function kullaniciOlustur(f: FormData) {
   await yoneticiSart(); // servis anahtarı SADECE yönetici kontrolünden sonra kullanılır
   await calistir("/yonetim/kullanicilar", async () => {
-    const rol = formMetin(f, "rol") === "yonetici" ? "yonetici" : "ortak";
+    const secim = formMetin(f, "rol");
+    const rol = secim === "yonetici" ? "yonetici" : secim === "kasiyer" ? "kasiyer" : "ortak";
     return hesapAc({ email: formMetin(f, "email"), sifre: formMetin(f, "sifre"), ad: formMetin(f, "ad"), rol, dil: formMetin(f, "dil") || "tr" });
   });
 }

@@ -21,6 +21,10 @@ function urunVerisi(f: FormData) {
   };
   const bt = formMetin(f, "bayi_odeme_turu");
   if (["konsinye", "pesin", "veresiye"].includes(bt)) v.bayi_odeme_turu = bt;
+  if (f.has("barkod")) {
+    const barkod = formMetin(f, "barkod").replace(/\s/g, "");
+    v.barkod = barkod || null; // üreticinin kutudaki barkodu (yoksa boş; etikete ürün kodu basılır)
+  }
   const kod = formMetin(f, "kod");
   if (kod) v.kod = kod.toUpperCase();
   if (!v.ad_tr) throw new Error("Ürün adı (TR) zorunlu");

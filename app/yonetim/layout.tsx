@@ -13,6 +13,8 @@ const MENU: { href: string; ad: string; sadeceYonetici?: boolean }[] = [
   { href: "/yonetim/satin-alma", ad: "Satın alma", sadeceYonetici: true },
   { href: "/yonetim/tedarikciler", ad: "Tedarikçiler", sadeceYonetici: true },
   { href: "/yonetim/satis", ad: "Satış" },
+  { href: "/kasa", ad: "Dükkan kasası", sadeceYonetici: true },
+  { href: "/yonetim/etiket", ad: "Barkod etiketleri", sadeceYonetici: true },
   { href: "/yonetim/musteriler", ad: "Bayiler ve müşteriler" },
   { href: "/yonetim/satis-sekilleri", ad: "Satış şekilleri", sadeceYonetici: true },
   { href: "/yonetim/pazarlama", ad: "Görsel ve pazarlama" },
