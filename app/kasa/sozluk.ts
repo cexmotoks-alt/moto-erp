@@ -8,9 +8,9 @@ export const KASA_SOZLUK = {
     not: "Not (isteğe bağlı)", stokUyari: "Depoda bu kadar yok", iptal: "iptal",
     gunSonu: "Gün sonu", gunSonuAcik: "Çekmecedeki parayı sayın ve yazın. Kalan para toplam kasaya aktarılır.",
     sayilan: "Çekmecede sayılan para (€)", birakilan: "Çekmecede bırakılan bozuk para (€)", gunSonuYap: "Gün sonunu kaydet",
-    standart: "Çekmecede kalacak standart bozuk para", giderBaslik: "Gün içi harcama (fişli)",
-    giderAcik: "Çekmeceden para harcandıysa fişin fotoğrafını çekip kaydedin. Fişsiz harcama kaydedilmez.",
-    giderTutar: "Tutar (€)", giderNe: "Ne için", fis: "Fiş fotoğrafı", giderKaydet: "Harcamayı kaydet",
+    standart: "Çekmecede kalacak standart bozuk para", giderBaslik: "Gün içi harcama",
+    giderAcik: "Çekmeceden para harcandıysa kaydedin. Fiş varsa fotoğrafını ekleyin; yoksa ne için harcandığını açıkça yazın.",
+    giderTutar: "Tutar (€)", giderNe: "Ne için", fis: "Fiş fotoğrafı (varsa)", giderKaydet: "Harcamayı kaydet",
   },
   sq: {
     baslik: "Arka e dyqanit", okut: "Skanoni barkodin ose shkruani kodin e produktit", ekle: "Shto", urun: "Produkti", adet: "Sasia",
@@ -20,9 +20,9 @@ export const KASA_SOZLUK = {
     not: "Shënim (opsional)", stokUyari: "Nuk ka aq në depo", iptal: "anuluar",
     gunSonu: "Mbyllja e ditës", gunSonuAcik: "Numëroni paratë në arkë dhe shkruani shumën. Pjesa tjetër transferohet në arkën qendrore.",
     sayilan: "Paratë e numëruara në arkë (€)", birakilan: "Kusur që mbetet në arkë (€)", gunSonuYap: "Ruaj mbylljen e ditës",
-    standart: "Kusuri standard që mbetet në arkë", giderBaslik: "Shpenzim gjatë ditës (me faturë)",
-    giderAcik: "Nëse keni paguar nga arka, fotografoni faturën dhe ruajeni. Pa faturë nuk regjistrohet.",
-    giderTutar: "Shuma (€)", giderNe: "Për çfarë", fis: "Foto e faturës", giderKaydet: "Ruaj shpenzimin",
+    standart: "Kusuri standard që mbetet në arkë", giderBaslik: "Shpenzim gjatë ditës",
+    giderAcik: "Nëse keni paguar nga arka, regjistrojeni. Nëse ka faturë, shtoni foton; nëse jo, shkruani qartë për çfarë.",
+    giderTutar: "Shuma (€)", giderNe: "Për çfarë", fis: "Foto e faturës (nëse ka)", giderKaydet: "Ruaj shpenzimin",
   },
 } as const;
 export type KasaMetin = { [K in keyof (typeof KASA_SOZLUK)["tr"]]: string };

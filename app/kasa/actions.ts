@@ -62,20 +62,22 @@ export async function cekmeceyeKoy(f: FormData) {
 
 const FIS_TURU: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "application/pdf": "pdf" };
 
-/** Gün içi harcama: fiş fotoğrafı zorunlu; para çekmeceden (günlük kasa) düşer. Fiş gizli depoya gider, sadece yönetici görür. */
+/** Gün içi harcama: para çekmeceden (günlük kasa) düşer. Fiş varsa fotoğrafı gizli depoya gider, sadece yönetici görür. */
 export async function giderEkle(f: FormData) {
   const p = await rolSart("yonetici", "kasiyer");
   await calistir("/kasa", async () => {
     const tr = p.dil !== "sq";
     const fis = f.get("fis");
-    if (!(fis instanceof File) || fis.size === 0) throw new Error(tr ? "FİŞ ZORUNLU: fişin fotoğrafını çekin" : "Fatura është e detyrueshme: fotografoni faturën");
-    const uz = FIS_TURU[fis.type];
-    if (!uz) throw new Error(tr ? "Fiş fotoğraf (JPG/PNG/HEIC) veya PDF olmalı" : "Fatura duhet të jetë foto ose PDF");
-    if (fis.size > 10 * 1024 * 1024) throw new Error(tr ? "Fiş dosyası 10 MB'tan büyük olamaz" : "Skedari është më i madh se 10 MB");
-    const yol = `fisler/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${uz}`;
-    const db = await supabase();
-    const { error } = await db.storage.from("fisler").upload(yol, fis, { contentType: fis.type, upsert: false });
-    if (error) throw new Error(`${tr ? "Fiş yüklenemedi" : "Fatura nuk u ngarkua"}: ${error.message}`);
+    let yol: string | null = null;
+    if (fis instanceof File && fis.size > 0) {
+      const uz = FIS_TURU[fis.type];
+      if (!uz) throw new Error(tr ? "Fiş fotoğraf (JPG/PNG/HEIC) veya PDF olmalı" : "Fatura duhet të jetë foto ose PDF");
+      if (fis.size > 10 * 1024 * 1024) throw new Error(tr ? "Fiş dosyası 10 MB'tan büyük olamaz" : "Skedari është më i madh se 10 MB");
+      yol = `fisler/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${uz}`;
+      const db = await supabase();
+      const { error } = await db.storage.from("fisler").upload(yol, fis, { contentType: fis.type, upsert: false });
+      if (error) throw new Error(`${tr ? "Fiş yüklenemedi" : "Fatura nuk u ngarkua"}: ${error.message}`);
+    }
     const kod = await rpc<string>("gunluk_gider_ekle", { p_tutar: formSayi(f, "tutar"), p_aciklama: formMetin(f, "aciklama"), p_fis_yol: yol });
     return tr ? `${kod} harcama kaydedildi (çekmeceden düştü)` : `${kod} shpenzimi u regjistrua`;
   });

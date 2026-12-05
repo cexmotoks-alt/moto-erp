@@ -30,7 +30,8 @@ export default async function Kasa({ searchParams }: { searchParams: Promise<{ o
   // Fiş bağlantıları 1 saat geçerli (gizli depo)
   const fisUrl = new Map<string, string>();
   if ((giderler ?? []).length > 0) {
-    const { data: imzali } = await db.storage.from("fisler").createSignedUrls((giderler ?? []).map((g) => g.fis_yol), 3600);
+    const yollar = (giderler ?? []).map((g) => g.fis_yol).filter(Boolean) as string[];
+    const { data: imzali } = yollar.length ? await db.storage.from("fisler").createSignedUrls(yollar, 3600) : { data: [] };
     for (const i of imzali ?? []) if (i.path && i.signedUrl) fisUrl.set(i.path, i.signedUrl);
   }
   const bak = (k: string) => Number((bakiyeler ?? []).find((b) => b.kasa === k)?.bakiye ?? 0);
@@ -59,7 +60,7 @@ export default async function Kasa({ searchParams }: { searchParams: Promise<{ o
         <form action={giderEkle} className="grid gap-2 md:grid-cols-4">
           <Alan etiket={t.giderTutar}><input name="tutar" className="girdi" inputMode="decimal" required autoComplete="off" /></Alan>
           <Alan etiket={t.giderNe}><input name="aciklama" className="girdi" required /></Alan>
-          <Alan etiket={t.fis}><input name="fis" type="file" accept="image/*,application/pdf" capture="environment" className="girdi" required /></Alan>
+          <Alan etiket={t.fis}><input name="fis" type="file" accept="image/*,application/pdf" capture="environment" className="girdi" /></Alan>
           <div className="flex items-end"><button className="btn btn-ikincil">{t.giderKaydet}</button></div>
         </form>
       </Kart>
@@ -94,7 +95,7 @@ export default async function Kasa({ searchParams }: { searchParams: Promise<{ o
               </form>
             </Kart>
           </div>
-          <Kart baslik="Gün içi harcamalar (fişli, çekmeceden)">
+          <Kart baslik="Gün içi harcamalar (çekmeceden)">
             {(giderler ?? []).length === 0 ? <Bos>Harcama yok.</Bos> : (
               <div className="tablo-kap"><table className="tablo">
                 <thead><tr><th>Kod</th><th>Tarih</th><th>Ne için</th><th>Yapan</th><th className="sag">Tutar</th><th>Fiş</th></tr></thead>
@@ -102,7 +103,7 @@ export default async function Kasa({ searchParams }: { searchParams: Promise<{ o
                   <tr key={g.id}>
                     <td className="font-mono text-xs">{g.kod}</td><td>{tarih(g.tarih)}</td><td>{g.aciklama}</td><td>{g.yapan || "—"}</td>
                     <td className="sag">{eur(g.tutar_eur)}</td>
-                    <td>{fisUrl.get(g.fis_yol) ? <a href={fisUrl.get(g.fis_yol)} target="_blank" rel="noreferrer" className="underline">Fişi aç</a> : <span className="alt-metin">—</span>}</td>
+                    <td>{fisUrl.get(g.fis_yol) ? <a href={fisUrl.get(g.fis_yol)} target="_blank" rel="noreferrer" className="underline">Fişi aç</a> : g.fis_yol ? <span className="alt-metin">—</span> : <Rozet ton="uyari">fişsiz</Rozet>}</td>
                   </tr>
                 ))}</tbody>
               </table></div>

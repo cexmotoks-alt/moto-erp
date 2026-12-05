@@ -4,7 +4,7 @@
 --   2) Ürüne "kutudaki barkod" alanı, barkodla satış, günlük satış listesi     (migration 15)
 --   3) İki kasa: günlük kasa (çekmece) + toplam kasa, gün sonu, kâr dağıtımı,
 --      dükkan gideri                                                          (migration 16)
---   4) Standart bozuk para, gün içi fişli harcama, gizli fiş deposu            (migration 17)
+--   4) Standart bozuk para, gün içi harcama (fiş varsa), gizli fiş deposu            (migration 17)
 -- Hiçbir kayıt silinmez/değişmez; mevcut kasa hareketleri toplam kasada kalır.
 -- Hata olursa HİÇBİR şey değişmez (tek işlem). Tekrar çalışsa zarar vermez.
 -- =====================================================================
@@ -439,7 +439,8 @@ grant execute on function kasa_bakiye_al(para_birimi, text), gun_sonu_yap, gunlu
 --   - Çekmecede bırakılan bozuk para STANDART bir tutardır (ayarlar.cekmece_bozuk_para).
 --     Yönetici belirler; çalışan görür. Gün sonunda çalışan bu tutarı bırakır, kalanı aktarılır.
 --     (Çalışan yine de çekmecede "olması gereken" toplamı görmez: kör sayım.)
---   - Gün içinde harcama gerekirse FİŞ FOTOĞRAFIYLA çekmeceden (günlük kasa) yapılır.
+--   - Gün içinde harcama çekmeceden (günlük kasa) yapılır. Fiş varsa fotoğrafı eklenir; fişi olmayan
+--     giderde açıklama yeterli (kullanıcı kararı). Yönetici listede fişsizleri ayrıca görür.
 --     Fişler gizli depoda ("fisler"): çalışan sadece yükler, sadece yönetici görür.
 --   - Çekmecede para yetmezse çalışana tutar gösterilmeden reddedilir.
 -- Tekrar çalışsa zarar vermez.
@@ -539,7 +540,7 @@ create table if not exists gunluk_giderler (
   tarih date not null default current_date,
   tutar_eur numeric(12,2) not null check (tutar_eur > 0),
   aciklama text not null check (length(trim(aciklama)) > 0),
-  fis_yol text not null check (length(trim(fis_yol)) > 0),   -- gizli "fisler" deposundaki fotoğraf
+  fis_yol text,   -- gizli "fisler" deposundaki fotoğraf; fişi olmayan giderde boş
   yapan text not null default '',
   olusturma timestamptz not null default now()
 );
@@ -556,24 +557,27 @@ create trigger gunluk_giderler_kayit after insert or update or delete on gunluk_
 drop trigger if exists gunluk_giderler_silme_yasak on gunluk_giderler;
 create trigger gunluk_giderler_silme_yasak before delete on gunluk_giderler for each row execute function silme_yasak();
 
-create or replace function gunluk_gider_ekle(p_tutar numeric, p_aciklama text, p_fis_yol text) returns text
+create or replace function gunluk_gider_ekle(p_tutar numeric, p_aciklama text, p_fis_yol text default null) returns text
 language plpgsql security definer set search_path = public as $$
 declare v_ad text; gid uuid; gkod text; var_mi boolean;
 begin
   perform magaza_sart();
   if p_tutar is null or p_tutar <= 0 then raise exception 'Tutar sıfırdan büyük olmalı'; end if;
   if coalesce(trim(p_aciklama), '') = '' then raise exception 'Ne için harcandığını yazın'; end if;
-  if coalesce(trim(p_fis_yol), '') = '' or p_fis_yol not like 'fisler/%' then raise exception 'FİŞ ZORUNLU: fişin fotoğrafını ekleyin'; end if;
-  if to_regclass('storage.objects') is not null then
-    execute 'select exists (select 1 from storage.objects where bucket_id = ''fisler'' and name = $1)' into var_mi using p_fis_yol;
-    if not var_mi then raise exception 'FİŞ ZORUNLU: fiş fotoğrafı yüklenemedi, tekrar deneyin'; end if;
+  p_fis_yol := nullif(trim(coalesce(p_fis_yol, '')), '');
+  if p_fis_yol is not null then
+    if p_fis_yol not like 'fisler/%' then raise exception 'Fiş dosyası geçersiz'; end if;
+    if to_regclass('storage.objects') is not null then
+      execute 'select exists (select 1 from storage.objects where bucket_id = ''fisler'' and name = $1)' into var_mi using p_fis_yol;
+      if not var_mi then raise exception 'Fiş fotoğrafı yüklenemedi, tekrar deneyin'; end if;
+    end if;
   end if;
   select nullif(p.ad, '') into v_ad from profiller p where p.id = auth.uid();
   insert into gunluk_giderler (tutar_eur, aciklama, fis_yol, yapan)
   values (round(p_tutar, 2), trim(p_aciklama), p_fis_yol, coalesce(v_ad, case when auth.role() = 'service_role' then 'ops' else '' end))
   returning id, kod into gid, gkod;
   insert into kasa_hareketleri (yon, kategori, tutar, para, kur, aciklama, kaynak_tablo, kaynak_id, kasa)
-  values ('cikis', 'dukkan_gider', round(p_tutar, 2), 'EUR', 1, gkod || ' (fişli) ' || trim(p_aciklama), 'gunluk_giderler', gid, 'gunluk');
+  values ('cikis', 'dukkan_gider', round(p_tutar, 2), 'EUR', 1, gkod || case when p_fis_yol is null then ' (fişsiz) ' else ' (fişli) ' end || trim(p_aciklama), 'gunluk_giderler', gid, 'gunluk');
   return gkod;
 end $$;
 

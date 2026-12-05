@@ -167,7 +167,7 @@ describe("Dükkan kasası ve barkod", () => {
     }
   }));
 
-  it("gün içi fişli harcama çekmeceden düşer; fişsiz olmaz; para yetmezse çalışana tutar gösterilmez", () => islemde(async (b) => {
+  it("gün içi harcama çekmeceden düşer; fiş isteğe bağlı ama açıklama zorunlu; para yetmezse çalışana tutar gösterilmez", () => islemde(async (b) => {
     const k = await kur(b);
     const kas = await kasiyerAc(b);
     const u = await k.urun("Kask", 50);
@@ -178,14 +178,17 @@ describe("Dükkan kasası ve barkod", () => {
     const bak = async (kasa: string) => Number((await b.tek(`select coalesce((select bakiye from kasa_bakiyeleri_ayrintili where kasa = $1 and para = 'EUR'), 0) as b`, [kasa])).b);
     expect(await bak("gunluk")).toBe(37.5);
     expect((await b.tek(`select kategori from kasa_hareketleri where kaynak_tablo = 'gunluk_giderler'`)).kategori).toBe("dukkan_gider");
-    await expect(b.olarak("kasiyer", kas, `select gunluk_gider_ekle(5, 'Su', '')`)).rejects.toThrow(/FİŞ ZORUNLU/);
+    const [{ kod: fissiz }] = await b.olarak("kasiyer", kas, `select gunluk_gider_ekle(2.5, 'Çırak bahşişi', null) as kod`);
+    expect((await b.tek(`select fis_yol from gunluk_giderler where kod = $1`, [fissiz])).fis_yol).toBeNull();
+    expect((await b.tek(`select aciklama from kasa_hareketleri where aciklama like $1`, [fissiz + "%"])).aciklama).toMatch(/fişsiz/);
+    expect(await bak("gunluk")).toBe(35);
     await expect(b.olarak("kasiyer", kas, `select gunluk_gider_ekle(5, '', 'fisler/x.jpg')`)).rejects.toThrow(/Ne için/);
     const hata = await b.olarak("kasiyer", kas, `select gunluk_gider_ekle(100, 'Büyük', 'fisler/b.jpg')`).catch((e: Error) => e.message);
     expect(hata).toMatch(/yeterli para görünmüyor/);
     expect(hata).not.toMatch(/37/); // bakiye sızmaz
     expect(await b.olarak("kasiyer", kas, `select * from gunluk_giderler`)).toEqual([]); // listeyi yönetici görür
-    // gün sonunda beklenen tutar harcamayı hesaba katar: 37,50 sayılırsa fark yok
-    await b.olarak("kasiyer", kas, `select gun_sonu_yap(37.5)`);
+    // gün sonunda beklenen tutar harcamaları hesaba katar: 35 sayılırsa fark yok
+    await b.olarak("kasiyer", kas, `select gun_sonu_yap(35)`);
     expect(Number((await b.tek(`select fark_eur from gun_sonlari`)).fark_eur)).toBe(0);
   }));
 });
