@@ -57,8 +57,12 @@ Ajanların hazırladığı her şey önce **Onay kuyruğuna** düşer. Siz onayl
 - **Donanım:** USB barkod okuyucu (klavye gibi çalışır, program kurulmaz). Etiket için A4 etiket kâğıdı (3 × 8 = 24 etiket, 70 × 37 mm) ve normal yazıcı yeter.
 - **Etiket basmak:** Panel → **Barkod etiketleri** → hangi üründen kaç etiket → *Etiketleri hazırla* → *Yazdır* (kenar boşluğu "Yok", ölçek %100). Etikette Arnavutça ad, perakende fiyat ve ürün kodunun barkodu olur; maliyet olmaz.
 - **Kutusunda barkod olan ürün:** Ürün kartında "Kutudaki barkod" alanına okutun; etiket gerekmez.
-- **Satış:** Panel → **Dükkan kasası** → barkodu okutun (aynı ürünü tekrar okutmak adedi artırır) → *Satışı tamamla*. Onay beklemez: stok hemen düşer, para kasaya (EUR) girer.
-- **Dükkan çalışanı:** Kullanıcılar → yeni kullanıcı → rol "Dükkan çalışanı". Girişte doğrudan kasa açılır. Sadece liste fiyatından satar; fiyat değiştiremez, maliyet/kâr/kasa bakiyesi göremez, satış iptal edemez. Panel dili Arnavutça seçilirse kasa ekranı Arnavutça olur.
+- **Satış:** Panel → **Dükkan kasası** → barkodu okutun (aynı ürünü tekrar okutmak adedi artırır) → *Satışı tamamla*. Onay beklemez: stok hemen düşer, para **günlük kasaya** (dükkan çekmecesi) girer.
+- **Tek stok, iki kasa:** Depo ve dükkan aynı stoktan satar. **Günlük kasa** = dükkan çekmecesi. **Toplam kasa** = şirketin bütün parası (çekmece dahil).
+- **Gün sonu:** Kasa ekranının altında. Çekmecedeki parayı sayıp yazın, bozuk para bırakacaksanız onu da yazın. Kalan para toplam kasaya aktarılır. Sayım farkı varsa kaydedilir; farkı sadece yönetici görür (çalışan "olması gereken" tutarı görmez).
+- **Çekmeceye bozuk para:** Yönetici, kasa ekranından toplam kasadan çekmeceye para koyar.
+- **Dükkan giderleri ve kâr dağıtımı** her zaman toplam kasadan düşer: Finans → *Kasa hareketi* (kategori "Dükkan gideri") ve Finans → *Kâr dağıtımı*. Toplam kasada para yoksa kaydedilmez. Çekmecedeki para, gün sonu yapılmadan harcanamaz.
+- **Dükkan çalışanı:** Kullanıcılar → yeni kullanıcı → rol "Dükkan çalışanı". Girişte doğrudan kasa açılır. Sadece liste fiyatından satar; fiyat değiştiremez, maliyet/kâr, toplam kasa ve günlük kasa bakiyesini göremez; gider giremez, satış iptal edemez. Panel dili Arnavutça seçilirse kasa ekranı Arnavutça olur.
 - **Yanlış satış:** Yönetici **Satış** ekranından *İptal* eder; stok ve kasa geri alınır.
 - Fotoğrafı veya fiyatı eksik ürün kasada satılamaz (genel kural).
 

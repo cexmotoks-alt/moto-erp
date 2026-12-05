@@ -1,7 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { hataMetni, rpc } from "@/lib/aksiyon";
-import { rolSart } from "@/lib/oturum";
+import { calistir, hataMetni, rpc } from "@/lib/aksiyon";
+import { formMetin, formSayi } from "@/lib/bicim";
+import { rolSart, yoneticiSart } from "@/lib/oturum";
 
 export type KasaUrun = { urun_id: string; kod: string; ad_tr: string; ad_sq: string; fiyat_eur: number | null; depo: number; aktif: boolean };
 export type Sonuc<T> = { ok: true; veri: T } | { ok: false; hata: string };
@@ -30,4 +31,28 @@ export async function satisTamamla(kalemler: { urun_id: string; adet: number; bi
   } catch (e) {
     return { ok: false, hata: hataMetni(e) };
   }
+}
+
+/** Gün sonu: çekmece sayılır; (sayılan − bırakılan) toplam kasaya aktarılır. Çalışan beklenen tutarı görmez. */
+export async function gunSonu(f: FormData) {
+  const p = await rolSart("yonetici", "kasiyer");
+  await calistir("/kasa", async () => {
+    const r = await rpc<{ kod: string; aktarilan_eur: number; fark_eur: number | null }>("gun_sonu_yap", {
+      p_sayilan: formSayi(f, "sayilan"), p_birakilan: formSayi(f, "birakilan", 0), p_notlar: formMetin(f, "notlar"),
+    });
+    const tr = p.dil !== "sq";
+    const aktar = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "EUR" }).format(Number(r.aktarilan_eur));
+    let m = tr ? `${r.kod} kaydedildi: ${aktar} toplam kasaya aktarıldı` : `${r.kod} u regjistrua: ${aktar} u transferua`;
+    if (r.fark_eur !== null && Number(r.fark_eur) !== 0) m += ` · Sayım farkı: ${Number(r.fark_eur) > 0 ? "+" : ""}${Number(r.fark_eur).toFixed(2)} €`;
+    return m;
+  });
+}
+
+/** Yönetici çekmeceye bozuk para koyar (toplam kasadan günlük kasaya). */
+export async function cekmeceyeKoy(f: FormData) {
+  await yoneticiSart();
+  await calistir("/kasa", async () => {
+    await rpc("gunluk_kasaya_koy", { p_tutar: formSayi(f, "tutar"), p_aciklama: formMetin(f, "aciklama") });
+    return "Çekmeceye para konuldu";
+  });
 }

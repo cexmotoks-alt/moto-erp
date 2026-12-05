@@ -220,7 +220,7 @@ describe("Finans", () => {
     await expect(b.olarak("yonetici", k.yonetici, `select odeme_yap($1)`, [o])).rejects.toThrow(/Kasada yeterli EUR yok/);
     expect(Number((await b.tek(`select bakiye from kasa_bakiyeleri where para = 'EUR'`)).bakiye)).toBe(300);
     expect((await b.q(`select 1 from kasa_bakiyeleri where para = 'TRY'`)).length).toBe(0);
-    expect((await b.tek(`select count(*)::int as n from kurlar where kaynak = 'bozdurma'`)).n).toBe(0);
+    expect((await b.tek(`select count(*)::int as n from kurlar where kaynak = 'bozdurma' and tarih = '2026-11-29'`)).n).toBe(0); // kur() hazır kurları da 'bozdurma' kaynaklı ekler
     await b.olarak("yonetici", k.yonetici, `select doviz_bozdur(300, 'TRY', 16500, '2026-11-29')`); // tam bakiye bozdurulabilir
   }));
 

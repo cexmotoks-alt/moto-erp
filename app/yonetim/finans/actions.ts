@@ -27,6 +27,18 @@ export async function kasaHareketi(f: FormData) {
   });
 }
 
+export async function karDagit(f: FormData) {
+  await yoneticiSart();
+  await calistir("/yonetim/finans", async () => {
+    const kime = formMetin(f, "kime");
+    if (!kime) throw new Error("Kime dağıtıldığını yazın");
+    const not = formMetin(f, "not");
+    await rpc("kasa_hareketi_ekle", { p_yon: "cikis", p_kategori: "kar_dagitimi", p_tutar: formSayi(f, "tutar"), p_para: formMetin(f, "para"),
+      p_aciklama: `Kâr dağıtımı: ${kime}${not ? " — " + not : ""}` });
+    return "Kâr dağıtımı toplam kasadan düşüldü";
+  });
+}
+
 export async function odemeEkle(f: FormData) {
   await yoneticiSart();
   await calistir("/yonetim/finans", async () => {
