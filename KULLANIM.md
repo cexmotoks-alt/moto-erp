@@ -59,9 +59,11 @@ Ajanların hazırladığı her şey önce **Onay kuyruğuna** düşer. Siz onayl
 - **Kutusunda barkod olan ürün:** Ürün kartında "Kutudaki barkod" alanına okutun; etiket gerekmez.
 - **Satış:** Panel → **Dükkan kasası** → barkodu okutun (aynı ürünü tekrar okutmak adedi artırır) → *Satışı tamamla*. Onay beklemez: stok hemen düşer, para **günlük kasaya** (dükkan çekmecesi) girer.
 - **Tek stok, iki kasa:** Depo ve dükkan aynı stoktan satar. **Günlük kasa** = dükkan çekmecesi. **Toplam kasa** = şirketin bütün parası (çekmece dahil).
-- **Gün sonu:** Kasa ekranının altında. Çekmecedeki parayı sayıp yazın, bozuk para bırakacaksanız onu da yazın. Kalan para toplam kasaya aktarılır. Sayım farkı varsa kaydedilir; farkı sadece yönetici görür (çalışan "olması gereken" tutarı görmez).
+- **Standart bozuk para:** Yönetici kasa ekranında bir kez belirler (ör. 50 €). Çalışan bu tutarı görür; gün sonunda çekmecede o kadar bırakılır.
+- **Gün sonu:** Kasa ekranının altında. Çekmecedeki parayı sayıp yazın. Standart bozuk para çekmecede kalır, gerisi toplam kasaya aktarılır. Sayım farkı varsa kaydedilir; farkı sadece yönetici görür (çalışan "olması gereken" toplamı görmez, böylece sayım dürüst olur).
+- **Gün içi harcama:** Çekmeceden para harcandıysa kasa ekranında *Gün içi harcama*: tutar, ne için, **fiş fotoğrafı (zorunlu)**. Para çekmeceden düşer, gün sonu hesabına kendiliğinden girer. Fişleri sadece yönetici görür.
 - **Çekmeceye bozuk para:** Yönetici, kasa ekranından toplam kasadan çekmeceye para koyar.
-- **Dükkan giderleri ve kâr dağıtımı** her zaman toplam kasadan düşer: Finans → *Kasa hareketi* (kategori "Dükkan gideri") ve Finans → *Kâr dağıtımı*. Toplam kasada para yoksa kaydedilmez. Çekmecedeki para, gün sonu yapılmadan harcanamaz.
+- **Kira, maaş gibi büyük giderler ve kâr dağıtımı** toplam kasadan düşer: Finans → *Kasa hareketi* (kategori "Dükkan gideri") ve Finans → *Kâr dağıtımı*. Toplam kasada para yoksa kaydedilmez. Çekmecedeki para, gün sonu yapılmadan harcanamaz.
 - **Dükkan çalışanı:** Kullanıcılar → yeni kullanıcı → rol "Dükkan çalışanı". Girişte doğrudan kasa açılır. Sadece liste fiyatından satar; fiyat değiştiremez, maliyet/kâr, toplam kasa ve günlük kasa bakiyesini göremez; gider giremez, satış iptal edemez. Panel dili Arnavutça seçilirse kasa ekranı Arnavutça olur.
 - **Yanlış satış:** Yönetici **Satış** ekranından *İptal* eder; stok ve kasa geri alınır.
 - Fotoğrafı veya fiyatı eksik ürün kasada satılamaz (genel kural).

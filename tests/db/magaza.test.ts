@@ -99,7 +99,7 @@ describe("Dükkan kasası ve barkod", () => {
       .rejects.toThrow(/dükkan çekmecesinde; önce gün sonu yapın/);
   }));
 
-  it("gün sonu: kör sayım, eksik fark yazılır, sayılan − bırakılan toplam kasaya aktarılır", () => islemde(async (b) => {
+  it("gün sonu: kör sayım, standart bozuk para çekmecede kalır, eksik fark yazılır, kalan toplam kasaya aktarılır", () => islemde(async (b) => {
     const k = await kur(b);
     const kas = await kasiyerAc(b);
     const u = await k.urun("Buf", 8);
@@ -107,8 +107,13 @@ describe("Dükkan kasası ve barkod", () => {
     await b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'sermaye', 100, 'EUR', 'Sermaye')`);
     await b.olarak("yonetici", k.yonetici, `select gunluk_kasaya_koy(20)`); // çekmeceye bozuk para
     await b.olarak("kasiyer", kas, `select magaza_satis($1::jsonb)`, [JSON.stringify([{ urun_id: u, adet: 5 }])]); // 40 €
-    // çekmecede 60 olmalı; çalışan 58 sayar, 20 bırakır
-    const [{ r }] = await b.olarak("kasiyer", kas, `select gun_sonu_yap(58, 20) as r`);
+    await b.olarak("yonetici", k.yonetici, `select bozuk_para_ayarla(20)`);
+    const [{ a }] = await b.olarak("kasiyer", kas, `select magaza_ayarlari() as a`);
+    expect(Number(a.bozuk_para_eur)).toBe(20); // çalışan standart bozuk parayı görür
+    expect(Object.keys(a)).toEqual(["bozuk_para_eur"]); // bakiye görmez
+    // çekmecede 60 olmalı; çalışan 58 sayar; standart 20 kalır (çalışanın yazdığı 0 dikkate alınmaz)
+    const [{ r }] = await b.olarak("kasiyer", kas, `select gun_sonu_yap(58, 0) as r`);
+    expect(Number(r.birakilan_eur)).toBe(20);
     expect(Number(r.aktarilan_eur)).toBe(38);
     expect(r.fark_eur).toBeNull(); // çalışan beklenen/farkı görmez
     expect(r.beklenen_eur).toBeNull();
@@ -121,7 +126,8 @@ describe("Dükkan kasası ve barkod", () => {
     expect(await bak("merkez")).toBe(100 - 20 + 38);
     expect(Number((await b.tek(`select bakiye from kasa_bakiyeleri where para = 'EUR'`)).bakiye)).toBe(138); // 100 + 40 satış − 2 eksik
     expect(await b.olarak("kasiyer", kas, `select * from gun_sonlari`)).toEqual([]);
-    await expect(b.olarak("kasiyer", kas, `select gun_sonu_yap(10, 20)`)).rejects.toThrow(/bırakılan/);
+    await expect(b.olarak("yonetici", k.yonetici, `select gun_sonu_yap(10, 20)`)).rejects.toThrow(/bırakılan/);
+    await expect(b.olarak("kasiyer", kas, `select bozuk_para_ayarla(0)`)).rejects.toThrow(/YETKİ YOK/);
     await expect(b.olarak("kasiyer", kas, `select gunluk_kasaya_koy(5)`)).rejects.toThrow(/YETKİ YOK/);
   }));
 
@@ -159,5 +165,27 @@ describe("Dükkan kasası ve barkod", () => {
     for (const t of ["kasa_bakiyeleri", "kasa_bakiyeleri_ayrintili", "kasa_defteri", "gun_sonlari"]) {
       expect(await b.olarak("kasiyer", kas, `select * from ${t}`), t).toEqual([]);
     }
+  }));
+
+  it("gün içi fişli harcama çekmeceden düşer; fişsiz olmaz; para yetmezse çalışana tutar gösterilmez", () => islemde(async (b) => {
+    const k = await kur(b);
+    const kas = await kasiyerAc(b);
+    const u = await k.urun("Kask", 50);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 5, 20)`, [u]);
+    await b.olarak("kasiyer", kas, `select magaza_satis($1::jsonb)`, [JSON.stringify([{ urun_id: u, adet: 1 }])]); // çekmece 50
+    const [{ kod }] = await b.olarak("kasiyer", kas, `select gunluk_gider_ekle(12.5, 'Kargo ücreti', 'fisler/2026-12-05/a.jpg') as kod`);
+    expect(kod).toMatch(/^GDR-/);
+    const bak = async (kasa: string) => Number((await b.tek(`select coalesce((select bakiye from kasa_bakiyeleri_ayrintili where kasa = $1 and para = 'EUR'), 0) as b`, [kasa])).b);
+    expect(await bak("gunluk")).toBe(37.5);
+    expect((await b.tek(`select kategori from kasa_hareketleri where kaynak_tablo = 'gunluk_giderler'`)).kategori).toBe("dukkan_gider");
+    await expect(b.olarak("kasiyer", kas, `select gunluk_gider_ekle(5, 'Su', '')`)).rejects.toThrow(/FİŞ ZORUNLU/);
+    await expect(b.olarak("kasiyer", kas, `select gunluk_gider_ekle(5, '', 'fisler/x.jpg')`)).rejects.toThrow(/Ne için/);
+    const hata = await b.olarak("kasiyer", kas, `select gunluk_gider_ekle(100, 'Büyük', 'fisler/b.jpg')`).catch((e: Error) => e.message);
+    expect(hata).toMatch(/yeterli para görünmüyor/);
+    expect(hata).not.toMatch(/37/); // bakiye sızmaz
+    expect(await b.olarak("kasiyer", kas, `select * from gunluk_giderler`)).toEqual([]); // listeyi yönetici görür
+    // gün sonunda beklenen tutar harcamayı hesaba katar: 37,50 sayılırsa fark yok
+    await b.olarak("kasiyer", kas, `select gun_sonu_yap(37.5)`);
+    expect(Number((await b.tek(`select fark_eur from gun_sonlari`)).fark_eur)).toBe(0);
   }));
 });
