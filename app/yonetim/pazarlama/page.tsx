@@ -31,7 +31,7 @@ export default async function Pazarlama({ searchParams }: { searchParams: Promis
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
             {(mockup ?? []).map((m) => (
               <a key={m.id} href={medyaUrl(m.yol)!} target="_blank" rel="noreferrer" className="flex flex-col gap-1">
-                <img src={medyaUrl(m.yol)!} alt="" className="aspect-square w-full rounded-lg border border-[var(--cizgi)] object-cover" />
+                <img src={medyaUrl(m.yol)!} alt="" className="aspect-square w-full rounded-lg border border-[var(--cizgi)] bg-white object-contain" />
                 <span className="text-xs">{(m.urun as unknown as { kod: string }).kod} · {m.tur} · {KANAL[m.kanal ?? ""] ?? m.kanal ?? "genel"}</span>
                 <Rozet ton={m.onayli ? "basari" : "uyari"}>{m.onayli ? "onaylı" : "onay bekliyor"}</Rozet>
               </a>
@@ -60,7 +60,7 @@ export default async function Pazarlama({ searchParams }: { searchParams: Promis
               const g = (i.medya as unknown as { yol: string } | null)?.yol;
               return (
                 <li key={i.id} className="flex flex-col gap-3 py-3 md:flex-row">
-                  {g && <img src={medyaUrl(g)!} alt="" className="h-20 w-20 shrink-0 rounded-lg border border-[var(--cizgi)] object-cover" />}
+                  {g && <img src={medyaUrl(g)!} alt="" className="h-20 w-20 shrink-0 rounded-lg border border-[var(--cizgi)] bg-white object-contain" />}
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2"><Rozet>{KANAL[i.kanal] ?? i.kanal}</Rozet><Rozet>{i.dil.toUpperCase()}</Rozet><Rozet ton={TON[i.durum]}>{i.durum}</Rozet>
                       <span className="text-sm font-semibold">{(i.urun as unknown as { kod: string; ad_tr: string } | null)?.ad_tr}</span></div>

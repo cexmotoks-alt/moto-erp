@@ -455,12 +455,13 @@ komut("mockup", "Görsel", "mockup <KOD> [--bant \"E RE\"] [--eski-fiyat ..] [--
 
 /** Ana fotoğrafı son mock-up'tan yeni olan (ya da hiç mock-up'ı olmayan) ürünler. */
 async function mockupBekleyenler() {
-  const urunler = await sorgu(db().from("urunler").select("id, kod, ad_tr, ad_sq, aktif, liste_fiyat_eur, kategori_id, ana:medya!urunler_ana_gorsel_fk(olusturma)").not("ana_gorsel_id", "is", null));
+  const urunler = await sorgu(db().from("urunler").select("id, kod, ad_tr, ad_sq, aktif, liste_fiyat_eur, kategori_id, ana:medya!urunler_ana_gorsel_fk(olusturma, tur)").not("ana_gorsel_id", "is", null));
   const mock = await sorgu(db().from("medya").select("urun_id, olusturma").eq("tur", "mockup"));
   const son = new Map<string, string>();
   for (const m of mock as { urun_id: string; olusturma: string }[]) if (!son.has(m.urun_id) || son.get(m.urun_id)! < m.olusturma) son.set(m.urun_id, m.olusturma);
-  return (urunler as (Awaited<ReturnType<typeof urunBul>> & { ana: { olusturma: string } | null })[])
-    .filter((u) => u.ana && (!son.has(u.id) || Date.parse(son.get(u.id)!) < Date.parse(u.ana.olusturma)));
+  // "temiz" = aynı fotoğrafın iyileştirilmiş hâli (gorsel-iyilestir): ürün değişmedi, mock-up'ı varsa yenisi gerekmez
+  return (urunler as (Awaited<ReturnType<typeof urunBul>> & { ana: { olusturma: string; tur: string } | null })[])
+    .filter((u) => u.ana && (!son.has(u.id) || (u.ana.tur !== "temiz" && Date.parse(son.get(u.id)!) < Date.parse(u.ana.olusturma))));
 }
 
 komut("mockup-otomatik", "Görsel", "mockup-otomatik — yeni fotoğrafı olan her ürüne mock-up üretir, onaya koyar (fiyat yoksa fiyatsız yapar). Otomatik iş bunu çalıştırır.", async () => {
@@ -533,6 +534,58 @@ async function mockupUret(u: Awaited<ReturnType<typeof urunBul>>, a: Argumanlar 
   }
   return yuklenen;
 }
+
+// ===== Görsel iyileştirme (yapay zekâ yok, ücretsiz) =====
+komut("gorsel-iyilestir", "Görsel", "gorsel-iyilestir [KOD ...] [--hepsi] [--onaylandi] — ana fotoğrafı kırpar, zemini beyazlatır, 1200×1200 kareye büyütür. Onaysız: sadece cikti/gorsel-iyilestir/ klasörüne önizleme üretir. --onaylandi: yükler ve ana görsel yapar (eski fotoğraf silinmez)", async (a) => {
+  const hepsi = bayrak(a, "hepsi");
+  const kodlar = a.konum.map((k) => k.toUpperCase());
+  if (!hepsi && !kodlar.length) throw new OpsHatasi("Ürün kodu verin ya da --hepsi yazın");
+  const yaz_ = bayrak(a, "onaylandi");
+  const tum: { id: string; kod: string; katalog_kodu: string; ad_tr: string; ana: { yol: string; tur: string } | null }[] = [];
+  for (let i = 0; ; i += 1000) {
+    const sayfa = await sorgu(db().from("urunler").select("id, kod, katalog_kodu, ad_tr, ana:medya!urunler_ana_gorsel_fk(yol, tur)").not("ana_gorsel_id", "is", null).order("kod").range(i, i + 999));
+    tum.push(...sayfa);
+    if (sayfa.length < 1000) break;
+  }
+  const liste = tum.filter((u) => u.ana && u.ana.tur !== "temiz" && u.ana.tur !== "mockup" && (hepsi || kodlar.includes(u.kod.toUpperCase()) || kodlar.includes(u.katalog_kodu.toUpperCase())));
+  const klasor = join("cikti", "gorsel-iyilestir");
+  mkdirSync(klasor, { recursive: true });
+  const { execFileSync } = await import("node:child_process");
+  const sonuc: { kod: string; dosya?: string; dusuk?: boolean; hata?: string }[] = [];
+  for (const u of liste) {
+    try {
+      const { data, error } = await db().storage.from("medya").download(u.ana!.yol);
+      if (error) throw new Error(error.message);
+      const ham = join(klasor, `${u.katalog_kodu}-ham${extname(u.ana!.yol)}`);
+      const dosya = join(klasor, `${u.katalog_kodu}.jpg`);
+      writeFileSync(ham, Buffer.from(await data.arrayBuffer()));
+      let bilgi: { dusuk_cozunurluk: boolean };
+      try {
+        bilgi = JSON.parse(execFileSync("python3", ["gorsel/iyilestir.py", "--foto", ham, "--cikti", dosya, "--json"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+      } catch (e) {
+        throw new Error(String((e as { stderr?: string }).stderr ?? e).trim().replace(/^DURDU:\s*/, ""));
+      }
+      if (yaz_) {
+        const hedef = `urunler/${u.id}/temiz-${Date.now()}.jpg`;
+        const up = await db().storage.from("medya").upload(hedef, readFileSync(dosya), { contentType: "image/jpeg" });
+        if (up.error) throw new Error(up.error.message);
+        const md = await sorgu(db().from("medya").insert({ urun_id: u.id, tur: "temiz", yol: hedef, onayli: true, genislik: 1200, yukseklik: 1200 }).select("id").single());
+        await sorgu(db().from("urunler").update({ ana_gorsel_id: md.id }).eq("id", u.id));
+      }
+      sonuc.push({ kod: u.katalog_kodu, dosya, dusuk: bilgi.dusuk_cozunurluk });
+    } catch (e) {
+      sonuc.push({ kod: u.katalog_kodu, hata: (e as Error).message });
+    }
+  }
+  const hata = sonuc.filter((s) => s.hata);
+  const dusuk = sonuc.filter((s) => s.dusuk);
+  cikti({ islenen: sonuc.length - hata.length, yazildi: yaz_, dusuk_cozunurluk: dusuk.map((s) => s.kod), hatalar: hata },
+    `${sonuc.length - hata.length} görsel iyileştirildi${yaz_ ? " ve ana görsel yapıldı (eski fotoğraflar duruyor)" : ` (önizleme: ${klasor}/ — kaydetmek için --onaylandi)`}` +
+    (dusuk.length ? `\nÇok küçük fotoğraf (500 pikselden küçük, yenisi çekilirse daha iyi olur): ${dusuk.length} ürün` : "") +
+    (hata.length ? `\nHata: ${hata.map((h) => `${h.kod}: ${h.hata}`).join("; ")}` : "") +
+    (liste.length === 0 ? "\nİyileştirilecek görsel yok (hepsi zaten iyileştirilmiş ya da fotoğraf yok)." : ""));
+  if (hata.length) process.exitCode = 1;
+});
 
 // ===== Arnavutça çeviri önerisi =====
 komut("ceviri-bekleyen", "İçerik", "ceviri-bekleyen — Arnavutça adı ya da açıklaması boş olan (ve bekleyen önerisi olmayan) ürünler; Türkçe bilgileriyle birlikte", async () => {
