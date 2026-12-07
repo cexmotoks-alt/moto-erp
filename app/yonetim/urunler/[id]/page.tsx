@@ -87,7 +87,7 @@ export default async function UrunDetay({ params, searchParams }: { params: Prom
               {(medya ?? []).map((m) => (
                 <div key={m.id} className="flex flex-col gap-1">
                   <a href={medyaUrl(m.yol)!} target="_blank" rel="noreferrer">
-                    <img src={medyaUrl(m.yol)!} alt="" className="aspect-square w-full rounded-lg border border-[var(--cizgi)] object-cover" style={u.ana_gorsel_id === m.id ? { outline: "2px solid var(--vurgu)" } : undefined} />
+                    <img src={medyaUrl(m.yol)!} alt="" className="aspect-square w-full rounded-lg border border-[var(--cizgi)] bg-white object-contain" style={u.ana_gorsel_id === m.id ? { outline: "2px solid var(--vurgu)" } : undefined} />
                   </a>
                   <div className="flex flex-wrap items-center gap-1"><Rozet>{m.tur}{m.kanal ? ` · ${m.kanal}` : ""}</Rozet>
                     {yonetici && u.ana_gorsel_id !== m.id && (

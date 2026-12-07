@@ -80,7 +80,7 @@ export default async function Urunler({ searchParams }: { searchParams: Promise<
               const g = (u.medya as unknown as { yol: string } | null)?.yol;
               return (
                 <tr key={u.id}>
-                  <td className="w-12">{g ? <img src={medyaUrl(g)!} alt="" className="h-10 w-10 rounded object-cover" /> : <div className="h-10 w-10 rounded bg-[var(--yuzey-2)]" />}</td>
+                  <td className="w-12">{g ? <img src={medyaUrl(g)!} alt="" className="h-10 w-10 rounded bg-white object-contain" /> : <div className="h-10 w-10 rounded bg-[var(--yuzey-2)]" />}</td>
                   <td className="whitespace-nowrap font-mono text-xs">{u.katalog_kodu}</td>
                   <td><Link href={`/yonetim/urunler/${u.id}`} className="font-semibold hover:underline">{u.ad_tr}</Link><div className="alt-metin">{u.ad_sq}</div></td>
                   <td className="alt-metin">{(u.kategori_id && katYol.get(u.kategori_id)) || "—"}</td>
