@@ -36,7 +36,8 @@ export async function GET(req: NextRequest) {
     const gorsel = katalogGorsel.get(u.urun_id) ?? (x?.medya as unknown as { yol: string } | null)?.yol;
     if (!gorsel) continue;
     const baslik = u.ad_sq || u.ad_tr;
-    const link = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(`${baslik} (${u.kod})`)}` : `${req.nextUrl.origin}/`;
+    // Ürün sayfası mağazada (kapıda ödemeli sipariş); satışta olmayan ürün mağazada da yoktur
+    const link = Number(u.liste_fiyat_eur) > 0 ? `${req.nextUrl.origin}/urun/${u.urun_id}` : tel ? `https://wa.me/${tel}?text=${encodeURIComponent(`${baslik} (${u.kod})`)}` : `${req.nextUrl.origin}/`;
     satirlar.push([u.kod, baslik, x?.aciklama_sq || x?.aciklama_tr || baslik, u.depo > 0 ? "in stock" : "out of stock", "new",
       `${Number(u.liste_fiyat_eur).toFixed(2)} EUR`, link, medyaUrl(gorsel), marka.ad ?? ""].map(csv).join(","));
   }

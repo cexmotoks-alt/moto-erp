@@ -9,6 +9,19 @@ Ajanların hazırladığı her şey önce **Onay kuyruğuna** düşer. Siz onayl
 
 ---
 
+## Mağaza (perakende, kapıda ödeme) ve bayi girişi
+- Sitenin ana sayfası artık **mağaza**dır: giriş gerekmez, ürünler liste fiyatıyla görünür (Arnavutça, üstte TR düğmesi). Maliyet, tedarikçi ve toptan fiyat görünmez.
+- Müşteri sepete ekler, ad / telefon / şehir / adres yazar, siparişi gönderir. **Ödeme kapıda nakit.** Teslimat ücreti sepette yazmaz; teyit telefonunda siz söylersiniz.
+- Sipariş **Yönetim → Perakende siparişler** ekranına düşer (menüde sayı çıkar):
+  1. Müşteriyi arayın → **Telefonla teyit edildi** (teslimat ücretini nota yazabilirsiniz). Stok değişmez.
+  2. Teslim edip parayı alınca → **Teslim edildi, para alındı**: peşin satış (kanal: web) kaydedilir, stok düşer, kasaya girer.
+  3. Müşteri vazgeçerse / açmazsa → **İptal** (neden yazılır). Stok ve kasa değişmez.
+- Stokta olmayan ürün sipariş edilemez; aynı telefondan en fazla 3 teyit bekleyen sipariş alınır.
+- **Bayi girişi**: mağazanın üstünde ve altında "Hyrja për partnerë / Bayi girişi" bağlantısı. Bayiler ve yönetim eskisi gibi oradan girer.
+- Teslimat ücreti kasaya otomatik yazılmaz; alındıysa Finans ekranından ayrı giriş yapın.
+
+---
+
 ## Sohbette ne yazabilirim?
 
 ### Satış
