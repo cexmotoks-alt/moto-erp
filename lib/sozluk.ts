@@ -11,6 +11,7 @@ export const SOZLUK = {
     toplam: "Totali", tarih: "Data", kod: "Kodi", urunler: "Produktet", yonetici: "Shënim nga administratori", siparisYok: "Nuk keni porosi ende.",
     borc: "Borxhi i mbetur", konsinyeDeger: "Malli në konsinjacion", risk: "Rreziku total", limit: "Limiti", limitKullanim: "Përdorimi i limitit",
     konsinyeMallar: "Malli në konsinjacion", odemeler: "Pagesat", alimlar: "Blerjet", hicbiri: "Asnjë.", indirim: "Zbritja juaj",
+    aciklama: "Përshkrimi", aciklamaYok: "Përshkrimi do të shtohet së shpejti.", geri: "← Katalogu", detay: "Shiko detajet", kategori: "Kategoria", gorselBuyut: "Hape fotografinë në madhësi të plotë",
   },
   tr: {
     katalog: "Katalog", siparislerim: "Siparişlerim", hesabim: "Hesabım", cikis: "Çıkış",
@@ -23,6 +24,7 @@ export const SOZLUK = {
     toplam: "Toplam", tarih: "Tarih", kod: "Kod", urunler: "Ürünler", yonetici: "Yönetici notu", siparisYok: "Henüz siparişiniz yok.",
     borc: "Kalan borç", konsinyeDeger: "Konsinyedeki mal", risk: "Toplam risk", limit: "Limit", limitKullanim: "Limit kullanımı",
     konsinyeMallar: "Konsinyedeki mallar", odemeler: "Ödemeleriniz", alimlar: "Alımlarınız", hicbiri: "Yok.", indirim: "İndiriminiz",
+    aciklama: "Açıklama", aciklamaYok: "Açıklama yakında eklenecek.", geri: "← Katalog", detay: "Detayları gör", kategori: "Kategori", gorselBuyut: "Fotoğrafı tam boyutta aç",
   },
 } as const;
 export type Dil = keyof typeof SOZLUK;
