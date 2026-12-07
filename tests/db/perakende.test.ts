@@ -19,7 +19,7 @@ describe("Perakende mağaza (kapıda ödeme)", () => {
     expect(kat[0].kod).toBe("101"); // katalog kodu toptan fiyatı içerir: müşteriye düz kod
     expect(Number(kat[0].fiyat_eur)).toBe(85);
     expect(kat[0].stok_durumu).toBe("var");
-    expect(JSON.stringify(kat)).not.toMatch(/62|06250|maliyet|40\.0|Tedarik/);
+    expect(JSON.stringify(kat.map(({ urun_id, gorsel_yol, ...x }) => x))).not.toMatch(/62|06250|maliyet|40\.0|Tedarik/); // kimlik/görsel yolu rastgele UUID
     // tablolara doğrudan erişim hâlâ yok
     await expect(b.olarak("anonim", null, `select * from perakende_siparisleri`)).rejects.toThrow(/permission denied/);
     await expect(b.olarak("anonim", null, `select * from urunler`)).rejects.toThrow(/permission denied/);
@@ -105,5 +105,51 @@ describe("Perakende mağaza (kapıda ödeme)", () => {
     expect(son).toEqual({ durum: "iptal", yonetici_notu: "Telefona cevap yok" });
     expect((await stok(b, u)).depo).toBe(30);
     expect((await b.tek(`select count(*)::int n from kasa_hareketleri where kategori = 'satis'`)).n).toBe(0);
+  }));
+
+  it("kargo ile kapıda ödeme: kargoya verince stok düşer, kasa değişmez, kargodan alacak doğar; kargo kesintiyle öder", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Buf", 25);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 30, 10)`, [u]);
+    await b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'sermaye', 100, 'EUR', 'Başlangıç')`);
+    const [{ kargo }] = await b.olarak("yonetici", k.yonetici, `select kargo_firmasi_ekle('Test Kargo') as kargo`);
+    await expect(b.olarak("yonetici", k.yonetici, `select kargo_firmasi_ekle('test kargo')`)).rejects.toThrow(/zaten/);
+    const [sql, p] = siparis([{ urun_id: u, adet: 2 }]);
+    const [{ kod }] = await b.olarak("anonim", null, sql, [...p]);
+    const ps = (await b.tek(`select id from perakende_siparisleri where kod = $1`, [kod])).id;
+    await expect(b.olarak("yonetici", k.yonetici, `select perakende_siparis_kargoya_ver($1, $2)`, [ps, kargo])).rejects.toThrow(/teyit/);
+    await b.olarak("yonetici", k.yonetici, `select perakende_siparis_onayla($1)`, [ps]);
+    await expect(b.olarak("yonetici", k.yonetici, `select perakende_siparis_kargoya_ver($1, $2)`, [ps, k.bayiMusteri])).rejects.toThrow(/Kargo firması/);
+    const kasa = async () => Number((await b.tek(`select coalesce(sum(case when yon = 'giris' then tutar else -tutar end), 0) t from kasa_hareketleri where para = 'EUR'`)).t);
+    const [{ s }] = await b.olarak("yonetici", k.yonetici, `select perakende_siparis_kargoya_ver($1, $2) as s`, [ps, kargo]);
+    expect(s).toMatch(/^SAT-/);
+    expect((await stok(b, u)).depo).toBe(28);
+    expect(await kasa()).toBe(100);
+    const borc = async () => Number((await b.tek(`select kalan_borc_eur from musteri_bakiyeleri where musteri_id = $1`, [kargo])).kalan_borc_eur);
+    expect(await borc()).toBe(50);
+    await b.olarak("yonetici", k.yonetici, `select perakende_siparis_teslim($1)`, [ps]);
+    expect((await b.tek(`select durum from perakende_siparisleri where id = $1`, [ps])).durum).toBe("teslim_edildi");
+    expect(await kasa()).toBe(100); // teslimde de kasa değişmez: para kargoda
+    await b.olarak("yonetici", k.yonetici, `select kargo_odemesi($1, 46, 4)`, [kargo]);
+    expect(await borc()).toBe(0);
+    expect(await kasa()).toBe(146); // net yatan
+    expect(Number((await b.tek(`select tutar from kasa_hareketleri where kategori = 'gider'`)).tutar)).toBe(4);
+  }));
+
+  it("kargodaki sipariş iade gelirse: stok geri döner, kargodan alacak kapanır, kasa değişmez", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Buf", 25);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 30, 10)`, [u]);
+    const [{ kargo }] = await b.olarak("yonetici", k.yonetici, `select kargo_firmasi_ekle('Test Kargo') as kargo`);
+    const [sql, p] = siparis([{ urun_id: u, adet: 3 }]);
+    const [{ kod }] = await b.olarak("anonim", null, sql, [...p]);
+    const ps = (await b.tek(`select id from perakende_siparisleri where kod = $1`, [kod])).id;
+    await b.olarak("yonetici", k.yonetici, `select perakende_siparis_onayla($1)`, [ps]);
+    await b.olarak("yonetici", k.yonetici, `select perakende_siparis_kargoya_ver($1, $2)`, [ps, kargo]);
+    await b.olarak("yonetici", k.yonetici, `select perakende_siparis_iade($1, 'Müşteri teslim almadı')`, [ps]);
+    expect((await stok(b, u)).depo).toBe(30);
+    expect(Number((await b.tek(`select kalan_borc_eur from musteri_bakiyeleri where musteri_id = $1`, [kargo])).kalan_borc_eur)).toBe(0);
+    expect((await b.tek(`select count(*)::int n from kasa_hareketleri`)).n).toBe(0);
+    expect((await b.tek(`select durum from perakende_siparisleri where id = $1`, [ps])).durum).toBe("iade");
   }));
 });
