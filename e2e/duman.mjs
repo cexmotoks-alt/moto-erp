@@ -104,6 +104,14 @@ kontrol("bayi indirimli fiyatı görür (30 € → 24 €)", katalog.includes("
 kontrol("bayi görselsiz ürünü görmez", !katalog.includes("Statori"));
 kontrol("bayi maliyet görmez", !/maliyet|kosto/i.test(katalog));
 await s.screenshot({ path: `${CIKTI}/bayi-katalog.png`, fullPage: true });
+kontrol("katalogda kısa açıklama görünür", katalog.includes("3 nivele ngrohjeje"));
+await s.click("article:has-text('Ngrohëse doreze') h2 a");
+await s.waitForURL(/\/bayi\/urun\//);
+const detay = await s.textContent("main");
+kontrol("ürün sayfası: büyük görsel + açıklama + fiyat", (await s.locator("main img").count()) > 0 && detay.includes("Përshkrimi") && detay.includes("12V, 3 nivele ngrohjeje.") && detay.includes("24,00"));
+kontrol("ürün sayfasında maliyet yok", !/maliyet|kosto/i.test(detay));
+await s.screenshot({ path: `${CIKTI}/bayi-urun.png`, fullPage: true });
+await s.goto(`${URL}/bayi`);
 const kart = s.locator("article", { hasText: "Ngrohëse doreze" });
 await kart.locator("input").fill("2");
 await s.click("button:has-text('Dërgo porosinë')");

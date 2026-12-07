@@ -1,28 +1,25 @@
+import Link from "next/link";
 import { Bildirim } from "@/components/ui";
 import { eur } from "@/lib/bicim";
 import { rolSart } from "@/lib/oturum";
 import { medyaUrl, supabase } from "@/lib/supabase/sunucu";
 import { siparisVer } from "./actions";
 import { dilAl } from "./dil";
-
-type Urun = { urun_id: string; kod: string; ad_tr: string; ad_sq: string; aciklama_tr: string; aciklama_sq: string; kategori_tr: string | null; kategori_sq: string | null;
-  liste_fiyat_eur: number; bayi_fiyat_eur: number; stok_durumu: "var" | "az" | "yok"; gorsel_yol: string | null; uyumlu_modeller: string | null; koli_adet: number | null };
+import { KatalogUrun as Urun, katalogAl, stokTon as ton, urunAciklama, urunAd, urunKategori } from "./katalog";
 
 export default async function Katalog({ searchParams }: { searchParams: Promise<{ ok?: string; hata?: string; q?: string; k?: string }> }) {
   await rolSart("bayi");
   const ara = await searchParams;
   const { dil, t } = await dilAl();
   const db = await supabase();
-  const { data, error } = await db.rpc("bayi_katalog");
-  const urunler = (data ?? []) as Urun[];
+  const { urunler, error } = await katalogAl();
   const { data: turData } = await db.rpc("bayi_odeme_turleri");
   const tur = (turData ?? {}) as Record<string, "konsinye" | "pesin" | "veresiye">;
-  const ad = (u: Urun) => (dil === "sq" ? u.ad_sq || u.ad_tr : u.ad_tr);
-  const kat = (u: Urun) => (dil === "sq" ? u.kategori_sq || u.kategori_tr : u.kategori_tr) ?? "";
+  const ad = (u: Urun) => urunAd(u, dil);
+  const kat = (u: Urun) => urunKategori(u, dil);
   const kategoriler = [...new Set(urunler.map(kat).filter(Boolean))].sort();
   const q = (ara.q ?? "").toLocaleLowerCase();
   const liste = urunler.filter((u) => (!q || `${u.kod} ${u.ad_tr} ${u.ad_sq} ${u.uyumlu_modeller ?? ""}`.toLocaleLowerCase().includes(q)) && (!ara.k || kat(u) === ara.k));
-  const ton = { var: "rozet-basari", az: "rozet-uyari", yok: "rozet-hata" } as const;
 
   return (
     <>
@@ -39,10 +36,14 @@ export default async function Katalog({ searchParams }: { searchParams: Promise<
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {liste.map((u) => (
               <article key={u.urun_id} className="kart flex gap-3">
-                {u.gorsel_yol ? <img src={medyaUrl(u.gorsel_yol)!} alt={ad(u)} className="h-24 w-24 shrink-0 rounded-lg border border-[var(--cizgi)] bg-white object-contain" /> : <div className="h-24 w-24 shrink-0 rounded-lg bg-[var(--yuzey-2)]" />}
+                <Link href={`/bayi/urun/${u.urun_id}`} className="shrink-0" aria-label={`${t.detay}: ${ad(u)}`}>
+                  {u.gorsel_yol ? <img src={medyaUrl(u.gorsel_yol)!} alt={ad(u)} className="h-24 w-24 rounded-lg border border-[var(--cizgi)] bg-white object-contain" /> : <div className="h-24 w-24 rounded-lg bg-[var(--yuzey-2)]" />}
+                </Link>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <div className="alt-metin font-mono text-xs">{u.kod} · {kat(u)}</div>
-                  <h2 className="font-semibold leading-tight">{ad(u)}</h2>
+                  <h2 className="font-semibold leading-tight"><Link href={`/bayi/urun/${u.urun_id}`} className="hover:underline">{ad(u)}</Link></h2>
+                  {urunAciklama(u, dil) && <p className="alt-metin line-clamp-2 text-xs">{urunAciklama(u, dil)}</p>}
+                  <Link href={`/bayi/urun/${u.urun_id}`} className="w-fit text-xs underline">{t.detay}</Link>
                   {tur[u.urun_id] && <span className={`rozet w-fit ${tur[u.urun_id] === "konsinye" ? "rozet-uyari" : "rozet-basari"}`}>{t[tur[u.urun_id]]}</span>}
                   {u.koli_adet && <p className="alt-metin text-xs">{t.koli}: {u.koli_adet}</p>}
                   {u.uyumlu_modeller && <p className="alt-metin text-xs">{t.uyumlu}: {u.uyumlu_modeller}</p>}
