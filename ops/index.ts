@@ -12,6 +12,7 @@ import { ayristir, Argumanlar, bayrak, kalemler, onaySart, OpsHatasi, sayiAl, te
 import { Bulgu, icerikDenetle, satisDenetle, sonuc } from "./denetim";
 import { gelmisMaliyet, Mense, Para, VARSAYILAN_PARAMETRELER } from "../lib/is-kurallari/maliyet";
 import { siparisOnHesap } from "../lib/is-kurallari/on-hesap";
+import { perakendeYuvarla, toptanYuvarla, PAHALI_ESIK } from "../lib/is-kurallari/yuvarlama";
 
 // ---------------------------------------------------------------- bağlantı
 function baglan(): SupabaseClient {
@@ -534,6 +535,57 @@ async function mockupUret(u: Awaited<ReturnType<typeof urunBul>>, a: Argumanlar 
   }
   return yuklenen;
 }
+
+komut("fiyat-yuvarla", "Stok", `fiyat-yuvarla [--onaylandi] — perakende ve toptan fiyatları satış fiyatına yuvarlar (hep yukarı). Perakende: ${PAHALI_ESIK} € altı ,90 · üstü 5'in katı. Toptan: 10 € altı 0,50 · 10–${PAHALI_ESIK} € tam euro · üstü 5'in katı. Onaysız: sadece önizleme`, async (a) => {
+  type U = { id: string; kod: string; katalog_kodu: string; ad_tr: string; aktif: boolean; liste_fiyat_eur: number | null; toptan_fiyat_eur: number | null };
+  const tum: U[] = [];
+  for (let i = 0; ; i += 1000) {
+    const sayfa = await sorgu(db().from("urunler").select("id, kod, katalog_kodu, ad_tr, aktif, liste_fiyat_eur, toptan_fiyat_eur").order("kod").range(i, i + 999));
+    tum.push(...sayfa);
+    if (sayfa.length < 1000) break;
+  }
+  const degisen = tum.map((u) => {
+    const l = u.liste_fiyat_eur === null ? null : Number(u.liste_fiyat_eur);
+    const t = u.toptan_fiyat_eur === null ? null : Number(u.toptan_fiyat_eur);
+    const yl = l === null ? null : perakendeYuvarla(l);
+    const yt = t === null ? null : toptanYuvarla(t);
+    const yeniKod = yt === null ? u.katalog_kodu : `${u.kod}-${String(Math.round(yt * 100)).padStart(5, "0")}`;
+    return { ...u, l, t, yl, yt, yeniKod };
+  }).filter((x) => x.yl !== x.l || x.yt !== x.t);
+  const art = (e: number | null, y: number | null) => (e && y ? (y - e) / e : 0);
+  const ort = (v: number[]) => (v.length ? v.reduce((p, c) => p + c, 0) / v.length : 0);
+  const pl = degisen.filter((x) => x.yl !== x.l), tp = degisen.filter((x) => x.yt !== x.t);
+  const ters = degisen.filter((x) => x.yl !== null && x.yt !== null && x.yt >= x.yl);
+  const kodDeg = degisen.filter((x) => x.yeniKod !== x.katalog_kodu);
+  const yuzde_ = (n: number) => `%${(n * 100).toFixed(1)}`;
+  const enCok = (v: typeof degisen, f: (x: (typeof degisen)[0]) => number) => v.reduce((m, x) => (f(x) > f(m) ? x : m), v[0]);
+  const ornek = [...degisen.filter((x) => (x.l ?? 0) < PAHALI_ESIK).slice(0, 4), ...degisen.filter((x) => (x.l ?? 0) >= PAHALI_ESIK).slice(0, 4)];
+  const ozet = {
+    urun_sayisi: tum.length, degisen: degisen.length, satista_degisen: degisen.filter((x) => x.aktif).length,
+    perakende: { degisen: pl.length, ort_artis: ort(pl.map((x) => art(x.l, x.yl))), en_cok: pl.length ? (() => { const m = enCok(pl, (x) => art(x.l, x.yl)); return { kod: m.katalog_kodu, eski: m.l, yeni: m.yl }; })() : null },
+    toptan: { degisen: tp.length, ort_artis: ort(tp.map((x) => art(x.t, x.yt))), en_cok: tp.length ? (() => { const m = enCok(tp, (x) => art(x.t, x.yt)); return { kod: m.katalog_kodu, eski: m.t, yeni: m.yt }; })() : null },
+    kod_degisen: kodDeg.length, bayi_perakendeyi_gecen: ters.map((x) => x.katalog_kodu),
+    ornekler: ornek.map((x) => ({ kod: x.katalog_kodu, ad: x.ad_tr, perakende: [x.l, x.yl], toptan: [x.t, x.yt], yeni_kod: x.yeniKod })),
+  };
+  if (bayrak(a, "onaylandi")) {
+    if (ters.length) throw new OpsHatasi(`Toptan fiyat perakendeye eşit/üstünde olacak ürünler var: ${ters.map((x) => x.katalog_kodu).join(", ")}. Önce bunları düzeltin.`);
+    let n = 0;
+    for (const x of degisen) {
+      await sorgu(db().from("urunler").update({ liste_fiyat_eur: x.yl, toptan_fiyat_eur: x.yt }).eq("id", x.id));
+      n++;
+    }
+    return cikti({ ...ozet, yazildi: n }, `${n} ürünün fiyatı yuvarlandı (eski fiyatlar işlem kaydında). Ürün kodu değişen: ${kodDeg.length}`);
+  }
+  cikti(ozet, [
+    `Fiyat yuvarlama ÖNİZLEMESİ (kayıt yazılmadı) — ${degisen.length}/${tum.length} ürün değişir (${ozet.satista_degisen} satışta)`,
+    `Perakende: ${pl.length} ürün, ortalama artış ${yuzde_(ozet.perakende.ort_artis)}${ozet.perakende.en_cok ? `, en çok: ${ozet.perakende.en_cok.kod} ${eur(ozet.perakende.en_cok.eski)} → ${eur(ozet.perakende.en_cok.yeni)}` : ""}`,
+    `Toptan:    ${tp.length} ürün, ortalama artış ${yuzde_(ozet.toptan.ort_artis)}${ozet.toptan.en_cok ? `, en çok: ${ozet.toptan.en_cok.kod} ${eur(ozet.toptan.en_cok.eski)} → ${eur(ozet.toptan.en_cok.yeni)}` : ""}`,
+    `Ürün kodu değişecek: ${kodDeg.length} (kod toptan fiyattan üretilir)`,
+    ters.length ? `UYARI: toptan ≥ perakende olacak: ${ters.map((x) => x.katalog_kodu).join(", ")}` : "Kontrol: tüm ürünlerde toptan < perakende ✓",
+    "Örnekler (perakende | toptan | yeni kod):",
+    ...ornek.map((x) => `  ${x.katalog_kodu} ${x.ad_tr.slice(0, 32)}: ${eur(x.l)} → ${eur(x.yl)} | ${eur(x.t)} → ${eur(x.yt)} | ${x.yeniKod}`),
+  ].join("\n"));
+});
 
 // ===== Görsel iyileştirme (yapay zekâ yok, ücretsiz) =====
 komut("gorsel-iyilestir", "Görsel", "gorsel-iyilestir [KOD ...] [--hepsi] [--onaylandi] — ana fotoğrafı kırpar, zemini beyazlatır, 1200×1200 kareye büyütür. Onaysız: sadece cikti/gorsel-iyilestir/ klasörüne önizleme üretir. --onaylandi: yükler ve ana görsel yapar (eski fotoğraf silinmez)", async (a) => {
