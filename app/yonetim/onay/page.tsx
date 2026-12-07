@@ -1,3 +1,4 @@
+import { GENEL_ONAY } from "@/lib/onay-filtre";
 import { Bildirim, Baslik, Bos, Kart, Rozet } from "@/components/ui";
 import { tarih } from "@/lib/bicim";
 import { rolSart } from "@/lib/oturum";
@@ -9,8 +10,8 @@ export default async function Onay({ searchParams }: { searchParams: Promise<{ o
   const ara = await searchParams;
   const db = await supabase();
   const [{ data: bekleyen }, { data: gecmis }] = await Promise.all([
-    db.from("onay_kuyrugu").select("*").eq("durum", "beklemede").or("kaynak_tablo.is.null,kaynak_tablo.neq.bayi_siparisleri").order("olusturma"),
-    db.from("onay_kuyrugu").select("*").neq("durum", "beklemede").or("kaynak_tablo.is.null,kaynak_tablo.neq.bayi_siparisleri").order("karar_zamani", { ascending: false }).limit(20),
+    db.from("onay_kuyrugu").select("*").eq("durum", "beklemede").or(GENEL_ONAY).order("olusturma"),
+    db.from("onay_kuyrugu").select("*").neq("durum", "beklemede").or(GENEL_ONAY).order("karar_zamani", { ascending: false }).limit(20),
   ]);
   return (
     <>

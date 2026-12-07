@@ -9,6 +9,23 @@ Ajanların hazırladığı her şey önce **Onay kuyruğuna** düşer. Siz onayl
 
 ---
 
+## Mağaza (perakende, kapıda ödeme) ve bayi girişi
+- Sitenin ana sayfası artık **mağaza**dır: giriş gerekmez, ürünler liste fiyatıyla görünür (Arnavutça, üstte TR düğmesi). Maliyet, tedarikçi ve toptan fiyat görünmez.
+- Müşteri sepete ekler, ad / telefon / şehir / adres yazar, siparişi gönderir. **Ödeme kapıda nakit.** Teslimat ücreti sepette yazmaz; teyit telefonunda siz söylersiniz.
+- Sipariş **Yönetim → Perakende siparişler** ekranına düşer (menüde sayı çıkar):
+  1. Müşteriyi arayın → **Telefonla teyit edildi** (teslimat ücretini nota yazabilirsiniz). Stok değişmez.
+  2. Kargoya verince → kargo firmasını seçip **Kargoya verildi**: satış kargo firmasına alacak olarak kaydedilir, stok düşer, **kasa değişmez** (para kargoda).
+  3. Kargo teslim edince → **Kargo teslim etti**. Müşteri almadıysa → **İade geldi**: stok geri döner, alacak kapanır.
+  4. Kargo ödeme yaptığı gün → **Kargodan alacak** bölümünde **Kargo ödedi**: yatan tutar ve kargonun kestiği ücret yazılır. Alacak kapanır, kasaya yatan tutar girer, kesinti gider olarak yazılır.
+  - Kendiniz götürüp parayı aldıysanız → **Elden teslim ettik, para alındı** (peşin satış, kasaya girer).
+  - Müşteri vazgeçerse (kargoya vermeden önce) → **İptal**. Stok ve kasa değişmez.
+- Kargo firmasını ilk seferde aynı ekrandan **Yeni kargo firması** ile ekleyin.
+- Stokta olmayan ürün sipariş edilemez; aynı telefondan en fazla 3 teyit bekleyen sipariş alınır.
+- **Bayi girişi**: mağazanın üstünde ve altında "Hyrja për partnerë / Bayi girişi" bağlantısı. Bayiler ve yönetim eskisi gibi oradan girer.
+- Teslimat ücreti kasaya otomatik yazılmaz; alındıysa Finans ekranından ayrı giriş yapın.
+
+---
+
 ## Sohbette ne yazabilirim?
 
 ### Satış

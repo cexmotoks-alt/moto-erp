@@ -20,10 +20,21 @@ const s = await ctx.newPage();
 const hatalar = [];
 s.on("pageerror", (e) => hatalar.push(e.message));
 
+// --- Mağaza (girişsiz) ---
+{
+  const r = await s.goto(URL + "/");
+  const metin = await s.textContent("body");
+  kontrol("mağaza girişsiz açılır", r.status() === 200 && /Pagesa në dorëzim|Kapıda ödeme/.test(metin), `HTTP ${r.status()}`);
+  kontrol("mağazada bayi girişi bağlantısı var", await s.locator('a[href="/giris"]').count() > 0);
+  kontrol("mağazada maliyet/toptan bilgisi yok", !/maliyet|toptan fiyat|kosto/i.test(metin));
+  const sepet = await s.goto(URL + "/sepet");
+  kontrol("sepet sayfası açılır", sepet.status() === 200);
+}
+
 // --- Yönetici ---
 await giris(s, "yonetici@demo.local", "DemoYonetici-2026");
 kontrol("yönetici girişte panoya yönlendi", s.url().endsWith("/yonetim"), s.url());
-for (const yol of ["/yonetim", "/yonetim/onay", "/yonetim/urunler", "/yonetim/kategoriler", "/yonetim/stok", "/yonetim/satin-alma", "/yonetim/tedarikciler", "/yonetim/satis", "/yonetim/musteriler", "/yonetim/finans", "/yonetim/kullanicilar"]) {
+for (const yol of ["/yonetim", "/yonetim/onay", "/yonetim/perakende", "/yonetim/urunler", "/yonetim/kategoriler", "/yonetim/stok", "/yonetim/satin-alma", "/yonetim/tedarikciler", "/yonetim/satis", "/yonetim/musteriler", "/yonetim/finans", "/yonetim/kullanicilar"]) {
   const r = await s.goto(URL + yol);
   const metin = await s.textContent("body");
   kontrol(`yönetici ${yol}`, r.status() === 200 && !/Application error|Unhandled Runtime Error|Internal Server Error/.test(metin), `HTTP ${r.status()}`);
