@@ -2,47 +2,59 @@
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-/** Perakende sepeti: tarayıcıda sadece ürün kimliği ve adet tutulur. Fiyatı her zaman sunucu belirler. */
-type Kalem = { urun_id: string; adet: number };
-const ANAHTAR = "cex-sepet";
+/** Sepet: tarayıcıda sadece ürün kimliği ve adet tutulur. Fiyatı her zaman sunucu belirler. */
+export type Kalem = { urun_id: string; adet: number };
 const OLAY = "cex-sepet-degisti";
-const MAKS_ADET = 20;
-
-function oku(): Kalem[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(ANAHTAR) ?? "[]");
-    return Array.isArray(v) ? v.filter((k) => typeof k?.urun_id === "string" && Number.isInteger(k?.adet) && k.adet > 0) : [];
-  } catch {
-    return [];
-  }
-}
-function yaz(kalemler: Kalem[]) {
-  localStorage.setItem(ANAHTAR, JSON.stringify(kalemler));
-  window.dispatchEvent(new Event(OLAY));
-}
-let onbellek = "";
-let onbellekDeger: Kalem[] = [];
-function anlik(): Kalem[] {
-  const ham = localStorage.getItem(ANAHTAR) ?? "[]";
-  if (ham !== onbellek) { onbellek = ham; onbellekDeger = oku(); }
-  return onbellekDeger;
-}
 const BOS: Kalem[] = [];
-function abone(fn: () => void) {
-  window.addEventListener(OLAY, fn);
-  window.addEventListener("storage", fn);
-  return () => { window.removeEventListener(OLAY, fn); window.removeEventListener("storage", fn); };
+
+/** Bir sepet deposu: perakende ("cex-sepet", en çok 20) ve bayi ("cex-bayi-sepet", en çok 1000) ayrı tutulur. */
+export function sepetDeposu(anahtar: string, maksAdet: number) {
+  const oku = (): Kalem[] => {
+    try {
+      const v = JSON.parse(localStorage.getItem(anahtar) ?? "[]");
+      return Array.isArray(v) ? v.filter((k) => typeof k?.urun_id === "string" && Number.isInteger(k?.adet) && k.adet > 0) : [];
+    } catch {
+      return [];
+    }
+  };
+  const yaz = (kalemler: Kalem[]) => {
+    localStorage.setItem(anahtar, JSON.stringify(kalemler));
+    window.dispatchEvent(new Event(OLAY));
+  };
+  let onbellek = "";
+  let onbellekDeger: Kalem[] = [];
+  const anlik = (): Kalem[] => {
+    const ham = localStorage.getItem(anahtar) ?? "[]";
+    if (ham !== onbellek) { onbellek = ham; onbellekDeger = oku(); }
+    return onbellekDeger;
+  };
+  const abone = (fn: () => void) => {
+    window.addEventListener(OLAY, fn);
+    window.addEventListener("storage", fn);
+    return () => { window.removeEventListener(OLAY, fn); window.removeEventListener("storage", fn); };
+  };
+  const ekle = (urunId: string, adet: number) => {
+    const s = oku();
+    const k = s.find((x) => x.urun_id === urunId);
+    if (k) k.adet = Math.min(maksAdet, k.adet + adet); else s.push({ urun_id: urunId, adet: Math.min(maksAdet, adet) });
+    yaz(s);
+  };
+  const degistir = (urunId: string, adet: number) =>
+    yaz(oku().map((k) => (k.urun_id === urunId ? { ...k, adet: Math.min(maksAdet, adet) } : k)).filter((k) => k.adet > 0));
+  return { oku, yaz, ekle, degistir, maksAdet, abone, anlik };
 }
-const useSepet = () => useSyncExternalStore(abone, anlik, () => BOS);
+export type SepetDeposu = ReturnType<typeof sepetDeposu>;
+export function useSepet(d: SepetDeposu) { return useSyncExternalStore(d.abone, d.anlik, () => BOS); }
+
+const perakende = sepetDeposu("cex-sepet", 20);
+const MAKS_ADET = perakende.maksAdet;
+const yaz = perakende.yaz;
 
 export function SepeteEkle({ urunId, metin, eklendi, pasif }: { urunId: string; metin: string; eklendi: string; pasif?: boolean }) {
   const [tamam, setTamam] = useState(false);
   return (
     <button type="button" className="btn btn-kucuk" disabled={pasif} onClick={() => {
-      const s = oku();
-      const k = s.find((x) => x.urun_id === urunId);
-      if (k) k.adet = Math.min(MAKS_ADET, k.adet + 1); else s.push({ urun_id: urunId, adet: 1 });
-      yaz(s);
+      perakende.ekle(urunId, 1);
       setTamam(true);
       setTimeout(() => setTamam(false), 1500);
     }}>{tamam ? eklendi : metin}</button>
@@ -50,7 +62,7 @@ export function SepeteEkle({ urunId, metin, eklendi, pasif }: { urunId: string; 
 }
 
 export function SepetDugmesi({ metin }: { metin: string }) {
-  const n = useSepet().reduce((a, k) => a + k.adet, 0);
+  const n = useSepet(perakende).reduce((a, k) => a + k.adet, 0);
   return (
     <Link href="/sepet" className="btn btn-kucuk">{metin}{n > 0 && <span className="rozet ml-1 bg-white text-[var(--vurgu)]">{n}</span>}</Link>
   );
@@ -63,14 +75,14 @@ const eur = (v: number) => new Intl.NumberFormat("sq-AL", { style: "currency", c
 
 /** Sepet listesi + sipariş formuna gizli alan olarak kalemleri yazar. */
 export function SepetListesi({ urunler, t, children }: { urunler: SepetUrun[]; t: Metin; children: React.ReactNode }) {
-  const sepet = useSepet();
+  const sepet = useSepet(perakende);
   const harita = new Map(urunler.map((u) => [u.urun_id, u]));
   const gecerli = sepet.filter((k) => harita.get(k.urun_id)?.stokta);
   // Satıştan kalkmış / stoku bitmiş ürünleri sepetten temizle
   useEffect(() => { if (gecerli.length !== sepet.length) yaz(gecerli); }, [gecerli, sepet.length]);
   if (!gecerli.length) return (<div className="kart flex flex-col gap-3"><p>{t.sepetBos}</p><Link href="/" className="w-fit underline">{t.alisveriseDevam}</Link></div>);
   const toplam = gecerli.reduce((a, k) => a + k.adet * Number(harita.get(k.urun_id)!.fiyat_eur), 0);
-  const degistir = (id: string, adet: number) => yaz(oku().map((k) => (k.urun_id === id ? { ...k, adet } : k)).filter((k) => k.adet > 0));
+  const degistir = perakende.degistir;
   return (
     <>
       <ul className="kart flex flex-col divide-y divide-[var(--cizgi)] p-0">

@@ -2,7 +2,8 @@
 export const SOZLUK = {
   sq: {
     katalog: "Katalogu", siparislerim: "Porositë e mia", hesabim: "Llogaria ime", cikis: "Dil",
-    katalogAlt: "Çmimet tuaja me zbritje. Shkruani sasinë dhe dërgoni porosinë.",
+    katalogAlt: "Çmimet tuaja me zbritje. Shkruani sasinë dhe shtojeni në shportë.",
+    sepet: "Shporta", sepeteEkle: "Shto në shportë", eklendi: "U shtua ✓", sepetBos: "Shporta është bosh.", katalogaDon: "Kthehu te katalogu", kaldir: "Hiq",
     ara: "Kërko produkt", tumKategoriler: "Të gjitha kategoritë", tumu: "Të gjitha", filtrele: "Filtro",
     liste: "Çmimi i listës", sizin: "Çmimi juaj", stok: "Stoku", var: "Në stok", az: "Pak", yok: "S'ka", adet: "Sasia", koli: "Copë në kuti", toptanListe: "Lista e çmimeve me shumicë",
     uyumlu: "I përshtatshëm për", siparisTuru: "Lloji i porosisë", konsinye: "Konsinjacion", pesin: "Me para në dorë", veresiye: "Me afat pagese",
@@ -15,7 +16,8 @@ export const SOZLUK = {
   },
   tr: {
     katalog: "Katalog", siparislerim: "Siparişlerim", hesabim: "Hesabım", cikis: "Çıkış",
-    katalogAlt: "Size özel indirimli fiyatlar. Adetleri yazıp siparişi gönderin.",
+    katalogAlt: "Size özel indirimli fiyatlar. Adedi yazıp sepete ekleyin.",
+    sepet: "Sepet", sepeteEkle: "Sepete ekle", eklendi: "Eklendi ✓", sepetBos: "Sepetiniz boş.", katalogaDon: "Kataloğa dön", kaldir: "Kaldır",
     ara: "Ürün ara", tumKategoriler: "Tüm kategoriler", tumu: "Tümü", filtrele: "Filtrele",
     liste: "Liste fiyatı", sizin: "Sizin fiyatınız", stok: "Stok", var: "Var", az: "Az", yok: "Yok", adet: "Adet", koli: "Koli içi", toptanListe: "Toptan fiyat listesi",
     uyumlu: "Uyumlu modeller", siparisTuru: "Sipariş türü", konsinye: "Konsinye", pesin: "Nakit", veresiye: "Veresiye",
