@@ -11,15 +11,15 @@ export async function siparisVer(f: FormData) {
   await rolSart("bayi");
   const { t } = await dilAl();
   await calistir("/bayi/sepet", async () => {
-    // Sepetten gelen kalemler: [{ urun_id, adet }]
+    // Sepetten gelen kalemler: [{ urun_id, koli, adet }] — adet = koli × koli içi; veritabanı koli adedini kendisi uygular
     let ham: unknown;
     try { ham = JSON.parse(formMetin(f, "kalemler") || "[]"); } catch { ham = []; }
-    const kalemler: { urun_id: string; adet: number }[] = [];
+    const kalemler: { urun_id: string; koli: number; adet: number }[] = [];
     for (const k of Array.isArray(ham) ? ham : []) {
-      const adet = Number(k?.adet);
-      if (typeof k?.urun_id !== "string" || !adet) continue;
-      if (!Number.isInteger(adet) || adet < 0 || adet > 1000) throw new Error(`${t.adet}: ${k.adet}`);
-      kalemler.push({ urun_id: k.urun_id, adet });
+      const koli = Number(k?.koli);
+      if (typeof k?.urun_id !== "string" || !koli) continue;
+      if (!Number.isInteger(koli) || koli < 1 || koli > 500) throw new Error(`${t.koliSay}: ${k.koli}`);
+      kalemler.push({ urun_id: k.urun_id, koli, adet: Number(k?.adet) || koli });
     }
     if (!kalemler.length) throw new Error(t.bos);
     const kod = await rpc<string>("bayi_siparis_ver", { p_kalemler: kalemler, p_tur: "konsinye", /* ödeme türünü bayi değil yönetici seçer (onay ekranında, kalem bazında) */ p_notlar: formMetin(f, "notlar") });

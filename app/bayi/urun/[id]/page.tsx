@@ -56,7 +56,8 @@ export default async function UrunSayfasi({ params, searchParams }: { params: Pr
             <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
               <dt className="alt-metin">{t.kod}</dt><dd className="font-mono">{u.kod}</dd>
               {urunKategori(u, dil) && <><dt className="alt-metin">{t.kategori}</dt><dd>{urunKategori(u, dil)}</dd></>}
-              {u.koli_adet && <><dt className="alt-metin">{t.koli}</dt><dd>{u.koli_adet}</dd></>}
+              <dt className="alt-metin">{t.koli}</dt><dd>{u.koli_adet || 1} {t.adetBirim}</dd>
+              <dt className="alt-metin">{t.koliFiyat}</dt><dd className="font-semibold">{eur((u.koli_adet || 1) * Number(u.bayi_fiyat_eur))}</dd>
               {u.uyumlu_modeller && <><dt className="alt-metin">{t.uyumlu}</dt><dd>{u.uyumlu_modeller}</dd></>}
             </dl>
           </section>
@@ -64,7 +65,7 @@ export default async function UrunSayfasi({ params, searchParams }: { params: Pr
           {u.stok_durumu !== "yok" && (
             <div className="kart flex flex-wrap items-center justify-between gap-3">
               <span className="font-semibold">{t.sepeteEkle}</span>
-              <BayiSepeteEkle urunId={u.urun_id} adetMetni={t.adet} metin={t.sepeteEkle} eklendi={t.eklendi} />
+              <BayiSepeteEkle urunId={u.urun_id} adetMetni={t.koliSay} metin={t.sepeteEkle} eklendi={t.eklendi} />
             </div>
           )}
         </div>

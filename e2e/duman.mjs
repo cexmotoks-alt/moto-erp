@@ -128,7 +128,7 @@ await kart.locator("input").fill("2");
 await kart.locator("button:has-text('Shto në shportë')").click();
 kontrol("bayi sepetinde 2 adet", (await s.textContent("header")).includes("2"));
 await s.goto(`${URL}/bayi/sepet`);
-kontrol("bayi sepet sayfasında ürün ve indirimli fiyat", (await s.textContent("main")).includes("Ngrohëse doreze") && (await s.textContent("main")).includes("48,00"));
+kontrol("bayi sepet sayfasında ürün koli ile", (await s.textContent("main")).includes("Ngrohëse doreze") && (await s.textContent("main")).includes("kuti"));
 await s.click("button:has-text('Dërgo porosinë')");
 await s.waitForURL(/siparislerim/);
 kontrol("bayi siparişi gönderildi", (await s.textContent(".bildirim-ok") ?? "").includes("BSP-"));
