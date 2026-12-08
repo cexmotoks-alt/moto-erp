@@ -77,17 +77,21 @@ export function SepetListesi({ urunler, t, children }: { urunler: SepetUrun[]; t
         {gecerli.map((k) => {
           const u = harita.get(k.urun_id)!;
           return (
-            <li key={k.urun_id} className="flex items-center gap-3 p-3">
+            <li key={k.urun_id} className="flex gap-3 p-3">
               {u.gorsel ? <img src={u.gorsel} alt="" className="h-16 w-16 shrink-0 rounded-lg border border-[var(--cizgi)] bg-white object-contain" /> : <div className="h-16 w-16 shrink-0 rounded-lg bg-[var(--yuzey-2)]" />}
-              <div className="min-w-0 flex-1">
-                <div className="font-semibold leading-tight">{u.ad}</div>
-                <div className="alt-metin">{eur(Number(u.fiyat_eur))}</div>
+              <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold leading-tight">{u.ad}</div>
+                  <div className="alt-metin whitespace-nowrap">{eur(Number(u.fiyat_eur))}</div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <select aria-label={`${t.adet}: ${u.ad}`} className="girdi w-20 shrink-0" value={k.adet} onChange={(e) => degistir(k.urun_id, Number(e.target.value))}>
+                    {Array.from({ length: MAKS_ADET }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+                  </select>
+                  <div className="min-w-20 flex-1 text-right font-semibold tabular-nums whitespace-nowrap sm:flex-none">{eur(k.adet * Number(u.fiyat_eur))}</div>
+                  <button type="button" className="alt-metin shrink-0 whitespace-nowrap underline" onClick={() => degistir(k.urun_id, 0)}>{t.kaldir}</button>
+                </div>
               </div>
-              <select aria-label={`${t.adet}: ${u.ad}`} className="girdi w-20" value={k.adet} onChange={(e) => degistir(k.urun_id, Number(e.target.value))}>
-                {Array.from({ length: MAKS_ADET }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-              <div className="w-20 text-right font-semibold tabular-nums">{eur(k.adet * Number(u.fiyat_eur))}</div>
-              <button type="button" className="alt-metin underline" onClick={() => degistir(k.urun_id, 0)}>{t.kaldir}</button>
             </li>
           );
         })}

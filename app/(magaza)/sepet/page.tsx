@@ -23,7 +23,7 @@ export default async function Sepet({ searchParams }: { searchParams: Promise<{ 
           <h2 className="font-semibold">{t.bilgiler}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="alan"><span>{t.adSoyad}</span><input className="girdi" name="ad" autoComplete="name" required minLength={2} maxLength={100} /></label>
-            <label className="alan"><span>{t.telefon}</span><input className="girdi" name="telefon" type="tel" autoComplete="tel" inputMode="tel" required pattern="[0-9+ ()\-]{8,20}" placeholder="+383 44 ..." /></label>
+            <label className="alan"><span>{t.telefon}</span><input className="girdi" name="telefon" type="tel" autoComplete="tel" inputMode="tel" required pattern="[0-9+ \(\)\-]{8,20}" placeholder="+383 44 ..." /></label>
             <label className="alan"><span>{t.sehir}</span><input className="girdi" name="sehir" autoComplete="address-level2" required minLength={2} maxLength={60} /></label>
             <label className="alan"><span>{t.adres}</span><input className="girdi" name="adres" autoComplete="street-address" required minLength={5} maxLength={300} /></label>
           </div>
