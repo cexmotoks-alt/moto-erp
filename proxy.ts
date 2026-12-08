@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { HATIRLA_CEREZ, oturumSecenek } from "@/lib/hatirla";
 
 /** Her istekte Supabase oturumunu yeniler; girişsiz kullanıcıyı korumalı sayfalardan /giris'e yollar. */
 export default async function proxy(req: NextRequest) {
@@ -10,7 +11,7 @@ export default async function proxy(req: NextRequest) {
       setAll: (list) => {
         list.forEach(({ name, value }) => req.cookies.set(name, value));
         res = NextResponse.next({ request: req });
-        list.forEach(({ name, value, options }) => res.cookies.set(name, value, options));
+        list.forEach(({ name, value, options }) => res.cookies.set(name, value, oturumSecenek(options, req.cookies.get(HATIRLA_CEREZ)?.value)));
       },
     },
   });
