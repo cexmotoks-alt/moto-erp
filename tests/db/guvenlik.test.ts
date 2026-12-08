@@ -74,6 +74,24 @@ describe("Roller ve gizlilik", () => {
     expect((await b.tek(`select durum from onay_kuyrugu where id = $1`, [q.id])).durum).toBe("onaylandi");
   }));
 
+  it("bayi koli ile sipariş verir: en az 1 koli, adet = koli × koli içi; tane sipariş reddedilir", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Intercom", 40);
+    await b.q(`update urunler set toptan_fiyat_eur = 32, koli_adet = 10 where id = $1`, [u]);
+    const ver = (kalem: object) => b.olarak("bayi", k.bayi, `select bayi_siparis_ver($1::jsonb) as kod`, [JSON.stringify([{ urun_id: u, ...kalem }])]);
+    await ver({ koli: 2, adet: 20 });
+    const kalem = await b.tek(`select adet, birim_fiyat_eur from bayi_siparis_kalemleri`);
+    expect([kalem.adet, Number(kalem.birim_fiyat_eur)]).toEqual([20, 32]);
+    expect((await b.tek(`select ozet from onay_kuyrugu where tur = 'bayi_siparisi'`)).ozet).toMatch(/2 koli \(20 adet\)/);
+    await expect(ver({ adet: 1 })).rejects.toThrow(/En az 1 koli/);
+    await expect(ver({ adet: 15 })).rejects.toThrow(/koli katı/);
+    await expect(ver({ koli: 0 })).rejects.toThrow(/Koli sayısı geçersiz/);
+    // koli adedi tanımsız ürün: 1 koli = 1 adet
+    await b.q(`update urunler set koli_adet = null where id = $1`, [u]);
+    await ver({ koli: 3 });
+    expect((await b.tek(`select count(*)::int as n from bayi_siparis_kalemleri where adet = 3`)).n).toBe(1);
+  }));
+
   it("bayi başka bayinin bakiyesini/siparişini göremez", () => islemde(async (b) => {
     const k = await kur(b);
     const u = await k.urun("Buf", 5);

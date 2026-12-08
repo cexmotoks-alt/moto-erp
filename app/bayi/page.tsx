@@ -50,7 +50,7 @@ export default async function Katalog({ searchParams }: { searchParams: Promise<
                   {urunAciklama(u, dil) && <p className="alt-metin line-clamp-2 text-xs">{urunAciklama(u, dil)}</p>}
                   <Link href={`/bayi/urun/${u.urun_id}`} className="w-fit text-xs underline">{t.detay}</Link>
                   {tur[u.urun_id] && <span className={`rozet w-fit ${tur[u.urun_id] === "konsinye" ? "rozet-uyari" : "rozet-basari"}`}>{t[tur[u.urun_id]]}</span>}
-                  {u.koli_adet && <p className="alt-metin text-xs">{t.koli}: {u.koli_adet}</p>}
+                  <p className="text-xs"><span className="alt-metin">{t.koli}: {u.koli_adet || 1} {t.adetBirim} · {t.koliFiyat}:</span> <strong>{eur((u.koli_adet || 1) * Number(u.bayi_fiyat_eur))}</strong></p>
                   {u.uyumlu_modeller && <p className="alt-metin text-xs">{t.uyumlu}: {u.uyumlu_modeller}</p>}
                   <div className="mt-auto flex items-end justify-between gap-2">
                     <div>
@@ -59,7 +59,7 @@ export default async function Katalog({ searchParams }: { searchParams: Promise<
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <span className={`rozet ${ton[u.stok_durumu]}`}>{t[u.stok_durumu]}</span>
-                      <BayiSepeteEkle urunId={u.urun_id} adetMetni={t.adet} metin={t.sepeteEkle} eklendi={t.eklendi} pasif={u.stok_durumu === "yok"} />
+                      <BayiSepeteEkle urunId={u.urun_id} adetMetni={t.koliSay} metin={t.sepeteEkle} eklendi={t.eklendi} pasif={u.stok_durumu === "yok"} />
                     </div>
                   </div>
                 </div>
