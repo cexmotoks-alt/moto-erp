@@ -4,7 +4,7 @@ import { Bildirim } from "@/components/ui";
 import { eur } from "@/lib/bicim";
 import { rolSart } from "@/lib/oturum";
 import { medyaUrl, supabase } from "@/lib/supabase/sunucu";
-import { siparisVer } from "./actions";
+import { BayiSepeteEkle } from "@/components/bayi-sepet";
 import { dilAl } from "./dil";
 import { KatalogUrun as Urun, katalogAl, stokTon as ton, urunAciklama, urunAd, urunAnaKategori, urunKategori } from "./katalog";
 
@@ -37,7 +37,7 @@ export default async function Katalog({ searchParams }: { searchParams: Promise<
       </form>
       <KategoriCipleri yol="/bayi" kategoriler={kategoriler} altlar={altlar} secili={ara.k} altSecili={ara.a} q={ara.q} tumu={t.tumKategoriler} altTumu={t.tumu} />
       {liste.length === 0 ? <p className="alt-metin">{t.bos}</p> : (
-        <form action={siparisVer} className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {liste.map((u) => (
               <article key={u.urun_id} className="kart flex gap-3">
@@ -59,18 +59,14 @@ export default async function Katalog({ searchParams }: { searchParams: Promise<
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <span className={`rozet ${ton[u.stok_durumu]}`}>{t[u.stok_durumu]}</span>
-                      <input name={`adet_${u.urun_id}`} aria-label={`${t.adet}: ${ad(u)}`} className="girdi w-20 text-right" inputMode="numeric" placeholder={t.adet} disabled={u.stok_durumu === "yok"} />
+                      <BayiSepeteEkle urunId={u.urun_id} adetMetni={t.adet} metin={t.sepeteEkle} eklendi={t.eklendi} pasif={u.stok_durumu === "yok"} />
                     </div>
                   </div>
                 </div>
               </article>
             ))}
           </div>
-          <div className="kart sticky bottom-3 flex flex-wrap items-end gap-3">
-            <label className="alan flex-1"><span>{t.not}</span><input name="notlar" className="girdi" maxLength={500} /></label>
-            <button className="btn">{t.gonder}</button>
-          </div>
-        </form>
+        </div>
       )}
     </>
   );

@@ -10,19 +10,21 @@ import { dilAl } from "./dil";
 export async function siparisVer(f: FormData) {
   await rolSart("bayi");
   const { t } = await dilAl();
-  await calistir("/bayi", async () => {
+  await calistir("/bayi/sepet", async () => {
+    // Sepetten gelen kalemler: [{ urun_id, adet }]
+    let ham: unknown;
+    try { ham = JSON.parse(formMetin(f, "kalemler") || "[]"); } catch { ham = []; }
     const kalemler: { urun_id: string; adet: number }[] = [];
-    for (const [k, v] of f.entries()) {
-      if (!k.startsWith("adet_")) continue;
-      const adet = Number(String(v).trim() || 0);
-      if (!adet) continue;
-      if (!Number.isInteger(adet) || adet < 0 || adet > 1000) throw new Error(`${t.adet}: ${v}`);
-      kalemler.push({ urun_id: k.slice(5), adet });
+    for (const k of Array.isArray(ham) ? ham : []) {
+      const adet = Number(k?.adet);
+      if (typeof k?.urun_id !== "string" || !adet) continue;
+      if (!Number.isInteger(adet) || adet < 0 || adet > 1000) throw new Error(`${t.adet}: ${k.adet}`);
+      kalemler.push({ urun_id: k.urun_id, adet });
     }
     if (!kalemler.length) throw new Error(t.bos);
     const kod = await rpc<string>("bayi_siparis_ver", { p_kalemler: kalemler, p_tur: "konsinye", /* ödeme türünü bayi değil yönetici seçer (onay ekranında, kalem bazında) */ p_notlar: formMetin(f, "notlar") });
     return `${kod} — ${t.siparisAlindi}`;
-  }, () => "/bayi/siparislerim");
+  }, () => "/bayi/siparislerim?gonderildi=1");
 }
 
 export async function dilDegistir(f: FormData) {

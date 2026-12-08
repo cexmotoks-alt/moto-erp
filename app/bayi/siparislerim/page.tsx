@@ -1,3 +1,4 @@
+import { BayiSepetiBosalt } from "@/components/bayi-sepet";
 import { Bildirim } from "@/components/ui";
 import { eur, tarih } from "@/lib/bicim";
 import { rolSart } from "@/lib/oturum";
@@ -7,7 +8,7 @@ import { dilAl } from "../dil";
 type Siparis = { id: string; kod: string; tarih: string; tur: "konsinye" | "pesin" | "veresiye"; durum: "beklemede" | "onaylandi" | "reddedildi" | "teslim_edildi"; notlar: string; yonetici_notu: string; toplam_eur: number;
   kalemler: { kod: string; ad_tr: string; ad_sq: string; adet: number; tur?: "konsinye" | "pesin" | "veresiye" | null; birim_fiyat_eur: number }[] };
 
-export default async function Siparislerim({ searchParams }: { searchParams: Promise<{ ok?: string; hata?: string }> }) {
+export default async function Siparislerim({ searchParams }: { searchParams: Promise<{ ok?: string; hata?: string; gonderildi?: string }> }) {
   await rolSart("bayi");
   const ara = await searchParams;
   const { dil, t } = await dilAl();
@@ -19,6 +20,7 @@ export default async function Siparislerim({ searchParams }: { searchParams: Pro
     <>
       <h1 className="sayfa-baslik">{t.siparislerim}</h1>
       <Bildirim ara={ara} />
+      {ara.gonderildi && ara.ok && <BayiSepetiBosalt />}
       {liste.length === 0 ? <p className="alt-metin">{t.siparisYok}</p> : (
         <div className="flex flex-col gap-3">
           {liste.map((s) => (

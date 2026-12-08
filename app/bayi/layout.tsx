@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BayiSepetDugmesi } from "@/components/bayi-sepet";
 import { rolSart } from "@/lib/oturum";
 import { dilDegistir } from "./actions";
 import { dilAl } from "./dil";
@@ -17,6 +18,7 @@ export default async function BayiLayout({ children }: { children: React.ReactNo
             <Link className="rounded-lg px-3 py-2 hover:bg-[var(--yuzey-2)]" href="/bayi/hesabim">{t.hesabim}</Link>
             <form action={dilDegistir}><input type="hidden" name="dil" value={dil === "sq" ? "tr" : "sq"} />
               <button className="rounded-lg px-3 py-2 hover:bg-[var(--yuzey-2)]" aria-label="Gjuha / Dil">{dil === "sq" ? "TR" : "SQ"}</button></form>
+            <BayiSepetDugmesi metin={t.sepet} />
             <form action="/cikis" method="post"><button className="rounded-lg px-3 py-2 text-[var(--metin-2)] hover:bg-[var(--yuzey-2)]">{t.cikis}</button></form>
           </nav>
         </div>

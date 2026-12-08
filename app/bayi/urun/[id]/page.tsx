@@ -4,7 +4,7 @@ import { Bildirim } from "@/components/ui";
 import { eur } from "@/lib/bicim";
 import { rolSart } from "@/lib/oturum";
 import { medyaUrl, supabase } from "@/lib/supabase/sunucu";
-import { siparisVer } from "../../actions";
+import { BayiSepeteEkle } from "@/components/bayi-sepet";
 import { dilAl } from "../../dil";
 import { katalogAl, stokTon, urunAciklama, urunAd, urunKategori } from "../../katalog";
 
@@ -62,11 +62,10 @@ export default async function UrunSayfasi({ params, searchParams }: { params: Pr
           </section>
 
           {u.stok_durumu !== "yok" && (
-            <form action={siparisVer} className="kart flex flex-wrap items-end gap-3">
-              <label className="alan w-24"><span>{t.adet}</span><input name={`adet_${u.urun_id}`} className="girdi text-right" inputMode="numeric" required /></label>
-              <label className="alan min-w-40 flex-1"><span>{t.not}</span><input name="notlar" className="girdi" maxLength={500} /></label>
-              <button className="btn">{t.gonder}</button>
-            </form>
+            <div className="kart flex flex-wrap items-center justify-between gap-3">
+              <span className="font-semibold">{t.sepeteEkle}</span>
+              <BayiSepeteEkle urunId={u.urun_id} adetMetni={t.adet} metin={t.sepeteEkle} eklendi={t.eklendi} />
+            </div>
           )}
         </div>
       </div>
