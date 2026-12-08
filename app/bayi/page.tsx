@@ -6,9 +6,9 @@ import { rolSart } from "@/lib/oturum";
 import { medyaUrl, supabase } from "@/lib/supabase/sunucu";
 import { siparisVer } from "./actions";
 import { dilAl } from "./dil";
-import { KatalogUrun as Urun, katalogAl, stokTon as ton, urunAciklama, urunAd, urunKategori } from "./katalog";
+import { KatalogUrun as Urun, katalogAl, stokTon as ton, urunAciklama, urunAd, urunAnaKategori, urunKategori } from "./katalog";
 
-export default async function Katalog({ searchParams }: { searchParams: Promise<{ ok?: string; hata?: string; q?: string; k?: string }> }) {
+export default async function Katalog({ searchParams }: { searchParams: Promise<{ ok?: string; hata?: string; q?: string; k?: string; a?: string }> }) {
   await rolSart("bayi");
   const ara = await searchParams;
   const { dil, t } = await dilAl();
@@ -18,9 +18,11 @@ export default async function Katalog({ searchParams }: { searchParams: Promise<
   const tur = (turData ?? {}) as Record<string, "konsinye" | "pesin" | "veresiye">;
   const ad = (u: Urun) => urunAd(u, dil);
   const kat = (u: Urun) => urunKategori(u, dil);
-  const kategoriler = [...new Set(urunler.map(kat).filter(Boolean))].sort();
+  const ana = (u: Urun) => urunAnaKategori(u, dil);
+  const kategoriler = [...new Set(urunler.map(ana).filter(Boolean))].sort();
+  const altlar = ara.k ? [...new Set(urunler.filter((u) => ana(u) === ara.k).map(kat).filter((k) => k && k !== ara.k))].sort() : [];
   const q = (ara.q ?? "").toLocaleLowerCase();
-  const liste = urunler.filter((u) => (!q || `${u.kod} ${u.ad_tr} ${u.ad_sq} ${u.uyumlu_modeller ?? ""}`.toLocaleLowerCase().includes(q)) && (!ara.k || kat(u) === ara.k));
+  const liste = urunler.filter((u) => (!q || `${u.kod} ${u.ad_tr} ${u.ad_sq} ${u.uyumlu_modeller ?? ""}`.toLocaleLowerCase().includes(q)) && (!ara.k || ana(u) === ara.k) && (!ara.a || kat(u) === ara.a));
 
   return (
     <>
@@ -30,9 +32,10 @@ export default async function Katalog({ searchParams }: { searchParams: Promise<
       <form className="flex flex-wrap gap-2">
         <input name="q" defaultValue={ara.q} className="girdi max-w-xs" placeholder={t.ara} />
         {ara.k && <input type="hidden" name="k" value={ara.k} />}
+        {ara.a && <input type="hidden" name="a" value={ara.a} />}
         <button className="btn btn-ikincil">{t.filtrele}</button>
       </form>
-      <KategoriCipleri yol="/bayi" kategoriler={kategoriler} secili={ara.k} q={ara.q} tumu={t.tumKategoriler} />
+      <KategoriCipleri yol="/bayi" kategoriler={kategoriler} altlar={altlar} secili={ara.k} altSecili={ara.a} q={ara.q} tumu={t.tumKategoriler} altTumu={t.tumu} />
       {liste.length === 0 ? <p className="alt-metin">{t.bos}</p> : (
         <form action={siparisVer} className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
