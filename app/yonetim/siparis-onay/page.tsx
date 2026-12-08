@@ -39,6 +39,7 @@ export default async function SiparisOnay({ searchParams }: { searchParams: Prom
                     <div className="flex flex-wrap items-center gap-2"><Rozet>{s.kod}</Rozet><span className="font-semibold">{s.musteri?.ad}</span></div>
                     <ul className="text-sm">{s.kalemler.map((k) => <li key={k.id}>{k.adet} × {k.urun.ad_tr} · {eur(k.birim_fiyat_eur)} <Rozet ton={k.tur === "konsinye" ? "uyari" : "basari"}>{TUR[k.tur ?? ""] ?? "belirsiz"}</Rozet></li>)}</ul>
                     <p className="text-sm font-semibold">Toplam: {eur(toplam(s))}</p>
+                    {!s.kalemler.some((k) => k.tur === "konsinye" || k.tur === "veresiye") && <p className="alt-metin">Tamamı nakit: bayinin limitine sayılmaz.</p>}
                     {s.notlar && <p className="text-sm">Not: {s.notlar}</p>}
                     <p className="alt-metin">{tarih(s.tarih)}</p>
                   </div>
@@ -47,7 +48,7 @@ export default async function SiparisOnay({ searchParams }: { searchParams: Prom
                       <input type="hidden" name="id" value={qid} />
                                             <div className="flex flex-wrap items-center gap-2">
                       <input name="not" className="girdi w-40" placeholder="Not (ops.)" />
-                      <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="limit_onay" /> limit aşımına izin</label>
+                      {s.kalemler.some((k) => k.tur === "konsinye" || k.tur === "veresiye") && <label className="flex items-center gap-1 text-xs" title="Sadece konsinye ve veresiye kalemler bayinin limitine sayılır"><input type="checkbox" name="limit_onay" /> limit aşımına izin</label>}
                       <button name="karar" value="onay" className="btn btn-kucuk">Onayla</button>
                       <button name="karar" value="red" formNoValidate className="btn btn-tehlike btn-kucuk">Reddet</button>
                       </div>
