@@ -25,6 +25,22 @@ describe("Perakende mağaza (kapıda ödeme)", () => {
     await expect(b.olarak("anonim", null, `select * from urunler`)).rejects.toThrow(/permission denied/);
   }));
 
+  it("katalog alt kategoriyle birlikte ana kategoriyi de verir (mağaza ve bayi)", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Kask Drago çene açılır", 60);
+    const ana = await b.tek(`insert into kategoriler (ad_tr, ad_sq) values ('Kask', 'Helmeta') returning id`);
+    const alt = await b.tek(`insert into kategoriler (ad_tr, ad_sq, ust_id) values ('Çene açılır kask', 'Helmeta me nofull', $1) returning id`, [ana.id]);
+    await b.q(`update urunler set kategori_id = $1 where id = $2`, [alt.id, u]);
+    const [m] = await b.olarak("anonim", null, `select * from magaza_katalog()`);
+    expect([m.ana_kategori_tr, m.kategori_tr, m.ana_kategori_sq]).toEqual(["Kask", "Çene açılır kask", "Helmeta"]);
+    const [bk] = await b.olarak("bayi", k.bayi, `select * from bayi_katalog()`);
+    expect([bk.ana_kategori_tr, bk.kategori_tr]).toEqual(["Kask", "Çene açılır kask"]);
+    // ana kategorideki ürünün ana kategorisi kendisidir
+    await b.q(`update urunler set kategori_id = $1 where id = $2`, [ana.id, u]);
+    const [m2] = await b.olarak("anonim", null, `select * from magaza_katalog()`);
+    expect([m2.ana_kategori_tr, m2.kategori_tr]).toEqual(["Kask", "Kask"]);
+  }));
+
   it("anonim sipariş verir → fiyatı sistem belirler → onay kuyruğuna düşer; stok değişmez", () => islemde(async (b) => {
     const k = await kur(b);
     const u = await k.urun("Buf", 5);

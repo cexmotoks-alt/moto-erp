@@ -3,7 +3,7 @@ export const SOZLUK = {
   sq: {
     katalog: "Katalogu", siparislerim: "Porositë e mia", hesabim: "Llogaria ime", cikis: "Dil",
     katalogAlt: "Çmimet tuaja me zbritje. Shkruani sasinë dhe dërgoni porosinë.",
-    ara: "Kërko produkt", tumKategoriler: "Të gjitha kategoritë", filtrele: "Filtro",
+    ara: "Kërko produkt", tumKategoriler: "Të gjitha kategoritë", tumu: "Të gjitha", filtrele: "Filtro",
     liste: "Çmimi i listës", sizin: "Çmimi juaj", stok: "Stoku", var: "Në stok", az: "Pak", yok: "S'ka", adet: "Sasia", koli: "Copë në kuti", toptanListe: "Lista e çmimeve me shumicë",
     uyumlu: "I përshtatshëm për", siparisTuru: "Lloji i porosisë", konsinye: "Konsinjacion", pesin: "Me para në dorë", veresiye: "Me afat pagese",
     not: "Shënim", gonder: "Dërgo porosinë", bos: "Nuk ka produkte.", siparisAlindi: "Porosia u dërgua. Do t'ju njoftojmë pas konfirmimit.",
@@ -16,7 +16,7 @@ export const SOZLUK = {
   tr: {
     katalog: "Katalog", siparislerim: "Siparişlerim", hesabim: "Hesabım", cikis: "Çıkış",
     katalogAlt: "Size özel indirimli fiyatlar. Adetleri yazıp siparişi gönderin.",
-    ara: "Ürün ara", tumKategoriler: "Tüm kategoriler", filtrele: "Filtrele",
+    ara: "Ürün ara", tumKategoriler: "Tüm kategoriler", tumu: "Tümü", filtrele: "Filtrele",
     liste: "Liste fiyatı", sizin: "Sizin fiyatınız", stok: "Stok", var: "Var", az: "Az", yok: "Yok", adet: "Adet", koli: "Koli içi", toptanListe: "Toptan fiyat listesi",
     uyumlu: "Uyumlu modeller", siparisTuru: "Sipariş türü", konsinye: "Konsinye", pesin: "Nakit", veresiye: "Veresiye",
     not: "Not", gonder: "Siparişi gönder", bos: "Ürün yok.", siparisAlindi: "Siparişiniz alındı. Onaylanınca bilgilendirileceksiniz.",
