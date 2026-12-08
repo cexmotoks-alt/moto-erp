@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { KategoriCipleri } from "@/components/kategori-cipleri";
 import { SepeteEkle } from "@/components/sepet";
 import { eur } from "@/lib/bicim";
 import { mAciklama, mAd, magazaKatalog, mKategori, type MagazaUrun } from "@/lib/magaza";
@@ -31,9 +32,10 @@ export default async function Magaza({ searchParams }: { searchParams: Promise<{
       {error && <div className="bildirim bildirim-hata">{error.message}</div>}
       <form className="flex flex-wrap gap-2" role="search">
         <input name="q" defaultValue={ara.q} className="girdi max-w-xs" placeholder={t.ara} aria-label={t.ara} />
-        <select name="k" defaultValue={ara.k} className="girdi max-w-xs" aria-label={t.tumKategoriler}><option value="">{t.tumKategoriler}</option>{kategoriler.map((k) => <option key={k}>{k}</option>)}</select>
+        {ara.k && <input type="hidden" name="k" value={ara.k} />}
         <button className="btn btn-ikincil">{t.filtrele}</button>
       </form>
+      <KategoriCipleri yol="/" kategoriler={kategoriler} secili={ara.k} q={ara.q} tumu={t.tumKategoriler} />
       {liste.length === 0 ? <p className="alt-metin">{t.bos}</p> : (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
           {liste.map((u) => (

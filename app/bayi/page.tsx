@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { KategoriCipleri } from "@/components/kategori-cipleri";
 import { Bildirim } from "@/components/ui";
 import { eur } from "@/lib/bicim";
 import { rolSart } from "@/lib/oturum";
@@ -28,9 +29,10 @@ export default async function Katalog({ searchParams }: { searchParams: Promise<
       {error && <div className="bildirim bildirim-hata">{error.message}</div>}
       <form className="flex flex-wrap gap-2">
         <input name="q" defaultValue={ara.q} className="girdi max-w-xs" placeholder={t.ara} />
-        <select name="k" defaultValue={ara.k} className="girdi max-w-xs"><option value="">{t.tumKategoriler}</option>{kategoriler.map((k) => <option key={k}>{k}</option>)}</select>
+        {ara.k && <input type="hidden" name="k" value={ara.k} />}
         <button className="btn btn-ikincil">{t.filtrele}</button>
       </form>
+      <KategoriCipleri yol="/bayi" kategoriler={kategoriler} secili={ara.k} q={ara.q} tumu={t.tumKategoriler} />
       {liste.length === 0 ? <p className="alt-metin">{t.bos}</p> : (
         <form action={siparisVer} className="flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
