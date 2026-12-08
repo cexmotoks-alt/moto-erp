@@ -2,6 +2,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createJsClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { HATIRLA_CEREZ, oturumSecenek } from "@/lib/hatirla";
 
 export function supabaseUrl() {
   const u = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -10,14 +11,16 @@ export function supabaseUrl() {
 }
 
 /** Oturumdaki kullanıcının yetkisiyle çalışan istemci (RLS geçerli). */
-export async function supabase() {
+/** `hatirla` verilirse (giriş anı) çerezdeki tercih yerine o kullanılır. */
+export async function supabase(hatirla?: "0" | "1") {
   const cookieStore = await cookies();
   return createServerClient(supabaseUrl(), process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (list) => {
         try {
-          list.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
+          const tercih = hatirla ?? cookieStore.get(HATIRLA_CEREZ)?.value;
+          list.forEach(({ name, value, options }) => cookieStore.set(name, value, oturumSecenek(options, tercih)));
         } catch {
           // Server Component içinden çağrıldıysa yoksay; proxy oturumu yeniler.
         }
