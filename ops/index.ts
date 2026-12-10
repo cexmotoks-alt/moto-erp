@@ -491,7 +491,7 @@ komut("zincir-bekleyen", "Pazarlama", "zincir-bekleyen — mock-up'ı onaylanmı
   // Arnavutça çeviri önerisi onay bekliyorsa içerik/ilan çeviri onaylanana kadar beklesin (başlık Arnavutça adla yazılsın)
   const cevBek = await sorgu(db().from("onay_kuyrugu").select("kaynak_id").eq("kaynak_tablo", "ceviri_onerileri").eq("durum", "beklemede"));
   const cevUrun = (cevBek as { kaynak_id: string }[]).length
-    ? new Set(((await sorgu(db().from("ceviri_onerileri").select("urun_id").in("id", (cevBek as { kaynak_id: string }[]).map((b) => b.kaynak_id)))) as { urun_id: string }[]).map((o) => o.urun_id))
+    ? await bekleyenCeviriUrunleri(cevBek as { kaynak_id: string }[])
     : new Set<string>();
   const bekleyen = urunIds.filter((id) => !yapilmis.has(id) && !cevUrun.has(id));
   const ur = bekleyen.length ? await sorgu(db().from("urunler").select("kod, ad_tr, liste_fiyat_eur").in("id", bekleyen)) : [];
@@ -639,12 +639,19 @@ komut("gorsel-iyilestir", "Görsel", "gorsel-iyilestir [KOD ...] [--hepsi] [--on
   if (hata.length) process.exitCode = 1;
 });
 
+// Bekleyen çeviri önerilerinin ürünleri. Çok sayıda öneri varken .in("id", ...) URL'yi aşırı uzatıyordu
+// ("Request headers too large"); bu yüzden öneriler tek sorguda çekilip yerelde süzülür.
+async function bekleyenCeviriUrunleri(bek: { kaynak_id: string }[]): Promise<Set<string>> {
+  const ids = new Set(bek.map((b) => b.kaynak_id));
+  const tum = (await sorgu(db().from("ceviri_onerileri").select("id, urun_id"))) as { id: string; urun_id: string }[];
+  return new Set(tum.filter((o) => ids.has(o.id)).map((o) => o.urun_id));
+}
+
 // ===== Arnavutça çeviri önerisi =====
 komut("ceviri-bekleyen", "İçerik", "ceviri-bekleyen — Arnavutça adı ya da açıklaması boş olan (ve bekleyen önerisi olmayan) ürünler; Türkçe bilgileriyle birlikte", async () => {
   const urunler = await sorgu(db().from("urunler").select("id, kod, ad_tr, ad_sq, aciklama_tr, aciklama_sq, liste_fiyat_eur").order("kod"));
   const bekleyen = await sorgu(db().from("onay_kuyrugu").select("kaynak_id").eq("kaynak_tablo", "ceviri_onerileri").eq("durum", "beklemede"));
-  const oneriler = bekleyen.length ? await sorgu(db().from("ceviri_onerileri").select("urun_id").in("id", (bekleyen as { kaynak_id: string }[]).map((b) => b.kaynak_id))) : [];
-  const var_ = new Set((oneriler as { urun_id: string }[]).map((o) => o.urun_id));
+  const var_ = bekleyen.length ? await bekleyenCeviriUrunleri(bekleyen as { kaynak_id: string }[]) : new Set<string>();
   const liste = (urunler as { id: string; kod: string; ad_tr: string; ad_sq: string; aciklama_tr: string; aciklama_sq: string }[])
     .filter((u) => !var_.has(u.id) && (u.ad_sq.trim() === "" || (u.aciklama_tr.trim() !== "" && u.aciklama_sq.trim() === "")))
     .map((u) => ({ kod: u.kod, ad_tr: u.ad_tr, ad_sq: u.ad_sq, aciklama_tr: u.aciklama_tr, aciklama_sq: u.aciklama_sq }));
