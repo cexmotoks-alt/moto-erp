@@ -643,8 +643,12 @@ komut("gorsel-iyilestir", "Görsel", "gorsel-iyilestir [KOD ...] [--hepsi] [--on
 komut("ceviri-bekleyen", "İçerik", "ceviri-bekleyen — Arnavutça adı ya da açıklaması boş olan (ve bekleyen önerisi olmayan) ürünler; Türkçe bilgileriyle birlikte", async () => {
   const urunler = await sorgu(db().from("urunler").select("id, kod, ad_tr, ad_sq, aciklama_tr, aciklama_sq, liste_fiyat_eur").order("kod"));
   const bekleyen = await sorgu(db().from("onay_kuyrugu").select("kaynak_id").eq("kaynak_tablo", "ceviri_onerileri").eq("durum", "beklemede"));
-  const oneriler = bekleyen.length ? await sorgu(db().from("ceviri_onerileri").select("urun_id").in("id", (bekleyen as { kaynak_id: string }[]).map((b) => b.kaynak_id))) : [];
-  const var_ = new Set((oneriler as { urun_id: string }[]).map((o) => o.urun_id));
+  // Çok sayıda bekleyen öneride tek .in(...) adresi sunucu sınırını aşıyordu; 100'lük parçalarla soruyoruz.
+  const bekleyenId = (bekleyen as { kaynak_id: string }[]).map((b) => b.kaynak_id);
+  const oneriler: { urun_id: string }[] = [];
+  for (let i = 0; i < bekleyenId.length; i += 100)
+    oneriler.push(...(await sorgu(db().from("ceviri_onerileri").select("urun_id").in("id", bekleyenId.slice(i, i + 100))) as { urun_id: string }[]));
+  const var_ = new Set(oneriler.map((o) => o.urun_id));
   const liste = (urunler as { id: string; kod: string; ad_tr: string; ad_sq: string; aciklama_tr: string; aciklama_sq: string }[])
     .filter((u) => !var_.has(u.id) && (u.ad_sq.trim() === "" || (u.aciklama_tr.trim() !== "" && u.aciklama_sq.trim() === "")))
     .map((u) => ({ kod: u.kod, ad_tr: u.ad_tr, ad_sq: u.ad_sq, aciklama_tr: u.aciklama_tr, aciklama_sq: u.aciklama_sq }));
