@@ -641,9 +641,17 @@ komut("gorsel-iyilestir", "Görsel", "gorsel-iyilestir [KOD ...] [--hepsi] [--on
 
 // ===== Arnavutça çeviri önerisi =====
 komut("ceviri-bekleyen", "İçerik", "ceviri-bekleyen — Arnavutça adı ya da açıklaması boş olan (ve bekleyen önerisi olmayan) ürünler; Türkçe bilgileriyle birlikte", async () => {
-  const urunler = await sorgu(db().from("urunler").select("id, kod, ad_tr, ad_sq, aciklama_tr, aciklama_sq, liste_fiyat_eur").order("kod"));
-  const bekleyen = await sorgu(db().from("onay_kuyrugu").select("kaynak_id").eq("kaynak_tablo", "ceviri_onerileri").eq("durum", "beklemede"));
-  const oneriler = bekleyen.length ? await sorgu(db().from("ceviri_onerileri").select("urun_id").in("id", (bekleyen as { kaynak_id: string }[]).map((b) => b.kaynak_id))) : [];
+  // 1000 satır sınırı ve uzun URL hatası olmasın diye sayfa sayfa / parça parça okunur.
+  const sayfali = async (q: (i: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>) => {
+    const tum: any[] = [];
+    for (let i = 0; ; i += 1000) { const s = await sorgu<any[]>(q(i)); tum.push(...s); if (s.length < 1000) break; }
+    return tum;
+  };
+  const urunler = await sayfali((i) => db().from("urunler").select("id, kod, ad_tr, ad_sq, aciklama_tr, aciklama_sq, liste_fiyat_eur").order("kod").range(i, i + 999));
+  const bekleyen = await sayfali((i) => db().from("onay_kuyrugu").select("kaynak_id").eq("kaynak_tablo", "ceviri_onerileri").eq("durum", "beklemede").order("id").range(i, i + 999));
+  const idler = (bekleyen as { kaynak_id: string }[]).map((b) => b.kaynak_id);
+  const oneriler: { urun_id: string }[] = [];
+  for (let i = 0; i < idler.length; i += 100) oneriler.push(...await sorgu<{ urun_id: string }[]>(db().from("ceviri_onerileri").select("urun_id").in("id", idler.slice(i, i + 100))));
   const var_ = new Set((oneriler as { urun_id: string }[]).map((o) => o.urun_id));
   const liste = (urunler as { id: string; kod: string; ad_tr: string; ad_sq: string; aciklama_tr: string; aciklama_sq: string }[])
     .filter((u) => !var_.has(u.id) && (u.ad_sq.trim() === "" || (u.aciklama_tr.trim() !== "" && u.aciklama_sq.trim() === "")))
