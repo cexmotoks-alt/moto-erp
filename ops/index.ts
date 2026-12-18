@@ -45,6 +45,20 @@ async function sorgu<T = any>(q: PromiseLike<{ data: unknown; error: { message: 
   if (error) throw new OpsHatasi(error.message);
   return data as T;
 }
+/** Uzun kimlik listesini parçalara bölerek sorgular (tek sorguda yüzlerce id URL/başlık sınırını aşıyor). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function parcaliIn<T = any>(ids: string[], q: (parca: string[]) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < ids.length; i += 100) out.push(...(await sorgu<T[]>(q(ids.slice(i, i + 100)))));
+  return out;
+}
+/** 1000 satır sınırını aşmak için sayfa sayfa okur. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function tumSayfalar<T = any>(q: (bas: number, son: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; ; i += 1000) { const s = await sorgu<T[]>(q(i, i + 999)); out.push(...s); if (s.length < 1000) break; }
+  return out;
+}
 
 // ---------------------------------------------------------------- yardımcılar
 const eur = (n: number | string | null | undefined) => (n === null || n === undefined ? "—" : `${Number(n).toFixed(2)} €`);
@@ -481,20 +495,18 @@ komut("mockup-otomatik", "Görsel", "mockup-otomatik — yeni fotoğrafı olan h
 });
 
 komut("zincir-bekleyen", "Pazarlama", "zincir-bekleyen — mock-up'ı onaylanmış, Arnavutça çevirisi onay beklemeyen ama henüz içerik/ilan hazırlanmamış ürünler (otomatik pazarlama zinciri bunları işler)", async () => {
-  const onayli = await sorgu(db().from("onay_kuyrugu").select("kaynak_id").eq("tur", "gorsel").eq("kaynak_tablo", "medya").eq("durum", "onaylandi"));
+  const onayli = await tumSayfalar((b, e) => db().from("onay_kuyrugu").select("kaynak_id").eq("tur", "gorsel").eq("kaynak_tablo", "medya").eq("durum", "onaylandi").order("kaynak_id").range(b, e));
   const ids = (onayli as { kaynak_id: string }[]).map((x) => x.kaynak_id);
   if (!ids.length) return cikti({ urunler: [] }, "Zincir bekleyen ürün yok");
-  const md = await sorgu(db().from("medya").select("urun_id").in("id", ids).eq("tur", "mockup"));
+  const md = await parcaliIn(ids, (p) => db().from("medya").select("urun_id").in("id", p).eq("tur", "mockup"));
   const urunIds = [...new Set((md as { urun_id: string }[]).map((m) => m.urun_id))];
-  const icerik = await sorgu(db().from("icerikler").select("urun_id").in("urun_id", urunIds));
+  const icerik = await parcaliIn(urunIds, (p) => db().from("icerikler").select("urun_id").in("urun_id", p));
   const yapilmis = new Set((icerik as { urun_id: string }[]).map((x) => x.urun_id));
   // Arnavutça çeviri önerisi onay bekliyorsa içerik/ilan çeviri onaylanana kadar beklesin (başlık Arnavutça adla yazılsın)
-  const cevBek = await sorgu(db().from("onay_kuyrugu").select("kaynak_id").eq("kaynak_tablo", "ceviri_onerileri").eq("durum", "beklemede"));
-  const cevUrun = (cevBek as { kaynak_id: string }[]).length
-    ? new Set(((await sorgu(db().from("ceviri_onerileri").select("urun_id").in("id", (cevBek as { kaynak_id: string }[]).map((b) => b.kaynak_id)))) as { urun_id: string }[]).map((o) => o.urun_id))
-    : new Set<string>();
+  const cevBek = await tumSayfalar<{ kaynak_id: string }>((b, e) => db().from("onay_kuyrugu").select("kaynak_id").eq("kaynak_tablo", "ceviri_onerileri").eq("durum", "beklemede").order("kaynak_id").range(b, e));
+  const cevUrun = new Set((await parcaliIn<{ urun_id: string }>(cevBek.map((b) => b.kaynak_id), (p) => db().from("ceviri_onerileri").select("urun_id").in("id", p))).map((o) => o.urun_id));
   const bekleyen = urunIds.filter((id) => !yapilmis.has(id) && !cevUrun.has(id));
-  const ur = bekleyen.length ? await sorgu(db().from("urunler").select("kod, ad_tr, liste_fiyat_eur").in("id", bekleyen)) : [];
+  const ur = await parcaliIn(bekleyen, (p) => db().from("urunler").select("kod, ad_tr, liste_fiyat_eur").in("id", p));
   cikti({ urunler: ur }, ur.length ? (ur as { kod: string; ad_tr: string; liste_fiyat_eur: number | null }[]).map((u) => `${u.kod} ${u.ad_tr} · fiyat: ${eur(u.liste_fiyat_eur)}`).join("\n") : "Zincir bekleyen ürün yok");
 });
 
@@ -641,9 +653,9 @@ komut("gorsel-iyilestir", "Görsel", "gorsel-iyilestir [KOD ...] [--hepsi] [--on
 
 // ===== Arnavutça çeviri önerisi =====
 komut("ceviri-bekleyen", "İçerik", "ceviri-bekleyen — Arnavutça adı ya da açıklaması boş olan (ve bekleyen önerisi olmayan) ürünler; Türkçe bilgileriyle birlikte", async () => {
-  const urunler = await sorgu(db().from("urunler").select("id, kod, ad_tr, ad_sq, aciklama_tr, aciklama_sq, liste_fiyat_eur").order("kod"));
-  const bekleyen = await sorgu(db().from("onay_kuyrugu").select("kaynak_id").eq("kaynak_tablo", "ceviri_onerileri").eq("durum", "beklemede"));
-  const oneriler = bekleyen.length ? await sorgu(db().from("ceviri_onerileri").select("urun_id").in("id", (bekleyen as { kaynak_id: string }[]).map((b) => b.kaynak_id))) : [];
+  const urunler = await tumSayfalar((b, e) => db().from("urunler").select("id, kod, ad_tr, ad_sq, aciklama_tr, aciklama_sq, liste_fiyat_eur").order("kod").range(b, e));
+  const bekleyen = await tumSayfalar<{ kaynak_id: string }>((b, e) => db().from("onay_kuyrugu").select("kaynak_id").eq("kaynak_tablo", "ceviri_onerileri").eq("durum", "beklemede").order("kaynak_id").range(b, e));
+  const oneriler = await parcaliIn(bekleyen.map((b) => b.kaynak_id), (p) => db().from("ceviri_onerileri").select("urun_id").in("id", p));
   const var_ = new Set((oneriler as { urun_id: string }[]).map((o) => o.urun_id));
   const liste = (urunler as { id: string; kod: string; ad_tr: string; ad_sq: string; aciklama_tr: string; aciklama_sq: string }[])
     .filter((u) => !var_.has(u.id) && (u.ad_sq.trim() === "" || (u.aciklama_tr.trim() !== "" && u.aciklama_sq.trim() === "")))
