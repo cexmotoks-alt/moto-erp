@@ -56,6 +56,22 @@ describe("Araçtan satış ve konsinye", () => {
     expect([a.depo, a.arac]).toEqual([7, 1]);
   }));
 
+  it("fotoğrafsız (aktif olmayan) ürün araçtan satılır ve kasaya girer; normal satışta kural aynen geçerli", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Fotosuz Buf", 5, false);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 10, 1)`, [u]);
+    await b.olarak("yonetici", k.yonetici, ...hareket("yukleme", [{ urun_id: u, adet: 4 }]));
+    const [{ kod }] = await b.olarak("yonetici", k.yonetici, `select arac_satis($1::jsonb) as kod`, [JSON.stringify([{ urun_id: u, adet: 2, birim_fiyat: 7 }])]);
+    const s = await b.tek(`select id, durum from satislar where kod = $1`, [kod]);
+    expect(s.durum).toBe("onayli");
+    const kasa = await b.tek(`select tutar from kasa_hareketleri where kaynak_tablo = 'satislar' and kaynak_id = $1`, [s.id]);
+    expect(Number(kasa.tutar)).toBe(14);
+    const a = await b.tek(`select depo, arac from arac_stogu where urun_id = $1`, [u]);
+    expect([a.depo, a.arac]).toEqual([8, 2]);
+    await expect(b.olarak("yonetici", k.yonetici, `select satis_olustur($1::jsonb, 'pesin', 'magaza', null, 'EUR', current_date, '', '', true)`,
+      [JSON.stringify([{ urun_id: u, adet: 1, birim_fiyat: 7 }])])).rejects.toThrow(/AKTİF DEĞİL/);
+  }));
+
   it("araçta yoksa satış ve konsinye reddedilir, hiçbir şey yazılmaz; veresiye müşterisiz olmaz", () => islemde(async (b) => {
     const k = await kur(b);
     const u = await k.urun("Buf", 5);
