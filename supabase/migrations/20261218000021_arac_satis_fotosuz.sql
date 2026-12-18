@@ -25,7 +25,7 @@ begin
 
   for k in select sk.*, u.aktif, u.ad_tr from satis_kalemleri sk join urunler u on u.id = sk.urun_id where sk.satis_id = p_satis loop
     -- Araçtan satışta fotoğraf / liste fiyatı şartı yok (fiyat elle yazılır)
-    if not k.aktif and s.kanal <> 'arac' then
+    if not k.aktif and s.kanal::text <> 'arac' then
       raise exception 'ÜRÜN AKTİF DEĞİL: % (görsel ve liste fiyatı olmadan satılamaz)', k.ad_tr;
     end if;
     mal := ortalama_maliyet(k.urun_id);
