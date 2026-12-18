@@ -51,6 +51,8 @@ const SATIRLAR: [string, string, string | null, number, number][] = [
 ];
 // Tablodaki özetler (kontrol için)
 const TABLO_OZET: Record<string, { adet: number; deger: number }> = { "MUS-012": { adet: 97, deger: 1529 }, "MUS-013": { adet: 16, deger: 173.5 } };
+// Kullanıcının belirlediği güncel fiyatlar (tablo fiyatının yerine geçer; 18.12.2026)
+const YENI_FIYAT: Record<string, number> = { "MUS-012|104": 25 }; // BM Motors · Elcik Isıtma
 const NOT = "Sheets konsinye eşitleme 18.12.2026";
 const uygula = process.argv.includes("--onaylandi");
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
@@ -92,7 +94,8 @@ for (const b of Object.keys(TABLO_OZET)) {
     const uid = urun.get(x.kod)!.id;
     const zaten = (mevcut ?? []).find((k) => k.musteri_id === m.id && k.urun_id === uid)?.adet ?? 0;
     if (x.adet !== zaten) hareket.push({ musteri_id: m.id, urun_id: uid, fark: x.adet - zaten });
-    console.log(`  ${x.ad.padEnd(27)} ${String(x.adet).padStart(3)} × ${yuvarla(x.deger / x.adet).toFixed(2).padStart(6)} € = ${yuvarla(x.deger).toFixed(2).padStart(7)} €  | ${String(zaten).padStart(3)} → ${x.adet}${x.adet === zaten ? "" : `  (${x.adet - zaten > 0 ? "+" : ""}${x.adet - zaten})`}`);
+    const yf = YENI_FIYAT[`${b}|${x.kod}`];
+    console.log(`  ${x.ad.padEnd(27)} ${String(x.adet).padStart(3)} × ${yuvarla(x.deger / x.adet).toFixed(2).padStart(6)} € = ${yuvarla(x.deger).toFixed(2).padStart(7)} €${yf !== undefined ? ` → yeni fiyat ${yf.toFixed(2)} € (${(yf * x.adet).toFixed(2)} €)` : ""}  | ${String(zaten).padStart(3)} → ${x.adet}${x.adet === zaten ? "" : `  (${x.adet - zaten > 0 ? "+" : ""}${x.adet - zaten})`}`);
   }
   // uygulamada olup tabloda kalmayanlar → 0
   for (const k of (mevcut ?? []).filter((k) => k.musteri_id === m.id && !satir.some((x) => urun.get(x.kod)!.id === k.urun_id))) {
@@ -109,13 +112,15 @@ for (const b of Object.keys(TABLO_OZET)) {
   if (adet + atl[0] !== ozet.adet || yuvarla(deger + atl[1]) !== ozet.deger) { console.log("  ✗ TABLO TOPLAMI TUTMUYOR"); hata = true; }
 }
 if (atlanan.length) { console.log("\nAKTARILMAYAN:"); atlanan.forEach((a) => console.log("  " + a)); }
+const yeniDeger = (b: string) => yuvarla([...top.values()].filter((x) => x.bayi === b).reduce((a, x) => a + (YENI_FIYAT[`${b}|${x.kod}`] ?? x.deger / x.adet) * x.adet, 0));
+for (const b of Object.keys(TABLO_OZET)) console.log(`${bayi.get(b)!.ad}: uygulamadaki konsinye değeri ${yeniDeger(b).toFixed(2)} €`);
 console.log(`\n${hareket.length} konsinye düzeltmesi · ${top.size} bayi-ürün fiyatı. Depo stoğu değişmez.`);
 if (hata) { console.log("\nDURDU: tablo toplamı tutmadı — hiçbir şey yazılmadı."); process.exit(1); }
 if (!uygula) { console.log("\nÖNİZLEME — hiçbir şey yazılmadı. Uygulamak için --onaylandi"); process.exit(0); }
 
 const kalemler = [...top.values()];
 const { error: e4 } = await db.from("bayi_urun_fiyatlari").upsert(kalemler.map((x) => ({
-  musteri_id: bayi.get(x.bayi)!.id, urun_id: urun.get(x.kod)!.id, fiyat_eur: yuvarla(x.deger / x.adet), aciklama: NOT,
+  musteri_id: bayi.get(x.bayi)!.id, urun_id: urun.get(x.kod)!.id, fiyat_eur: YENI_FIYAT[`${x.bayi}|${x.kod}`] ?? yuvarla(x.deger / x.adet), aciklama: NOT,
 })), { onConflict: "musteri_id,urun_id" });
 if (e4) throw e4;
 if (hareket.length) {
