@@ -89,3 +89,7 @@ details > summary::-webkit-details-marker { display: none; }
 .alt-metin { overflow-wrap: anywhere; }
 /* iPhone'da 16 px'ten küçük kutuya dokununca sayfa büyüyor; telefonda 16 px yap */
 @media (max-width: 767px) { .girdi { font-size: 16px; } }
+
+/* Telefonda altta sabit işlem çubuğu (araç stoğu) */
+.alt-cubuk { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; border-top: 1px solid var(--cizgi); background: var(--yuzey);
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }

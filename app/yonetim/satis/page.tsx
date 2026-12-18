@@ -5,7 +5,7 @@ import { profilAl } from "@/lib/oturum";
 import { supabase } from "@/lib/supabase/sunucu";
 import { satisIptal, satisKaydet, satisOnayla } from "./actions";
 
-const KANAL: Record<string, string> = { magaza: "Mağaza", bayi: "Bayi", pazar_yeri: "Pazar yeri", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", whatsapp: "WhatsApp", web: "Web", diger: "Diğer" };
+const KANAL: Record<string, string> = { magaza: "Mağaza", bayi: "Bayi", pazar_yeri: "Pazar yeri", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", whatsapp: "WhatsApp", web: "Web", arac: "Araç", diger: "Diğer" };
 const TUR: Record<string, string> = { pesin: "Peşin", veresiye: "Veresiye", konsinye_satis: "Konsinye satış" };
 
 export default async function Satis({ searchParams }: { searchParams: Promise<{ ok?: string; hata?: string }> }) {

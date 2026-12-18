@@ -1,22 +1,33 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { eur } from "@/lib/bicim";
 
 export interface AracUrun { urun_id: string; kod: string; ad_tr: string; aktif: boolean; depo: number; arac: number; depoda_kalan: number }
+export interface AracMusteri { id: string; ad: string; tip: "bayi" | "perakende" }
+/** anahtar: `${musteri_id ?? ""}|${urun_id}` → önerilen birim fiyat (€). Boş müşteri = liste fiyatı. */
+export type AracFiyatlar = Record<string, number | null>;
+type Aksiyon = (f: FormData) => Promise<void>;
 type Sekme = "yukle" | "arac";
+type Islem = "satis" | "konsinye" | "depo";
 
 const kucuk = (s: string) => s.toLocaleLowerCase("tr");
+const sayiOku = (s: string) => Number(s.replace(",", "."));
 
 function Gonder({ metin, pasif }: { metin: string; pasif: boolean }) {
   const { pending } = useFormStatus();
   return <button className="btn w-full py-3 text-base disabled:opacity-50" disabled={pasif || pending}>{pending ? "Kaydediliyor…" : metin}</button>;
 }
 
-/** Telefon için: ürün ara, − / + ile adet seç, alttaki düğmeyle araca yükle veya araçtan düş. */
-export function AracListe({ urunler, aksiyon, yazabilir, ilkSekme }: { urunler: AracUrun[]; aksiyon: (f: FormData) => Promise<void>; yazabilir: boolean; ilkSekme: Sekme }) {
+/** Telefon için: ürün ara, − / + ile adet seç; araca yükle, ya da araçtan sat / bayiye ver / depoya koy. */
+export function AracListe({ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir, ilkSekme }: {
+  urunler: AracUrun[]; musteriler: AracMusteri[]; fiyatlar: AracFiyatlar;
+  aksiyonlar: { hareket: Aksiyon; satis: Aksiyon; konsinye: Aksiyon }; yazabilir: boolean; ilkSekme: Sekme;
+}) {
   const [sekme, setSekme] = useState<Sekme>(ilkSekme);
   const [ara, setAra] = useState("");
   const [secim, setSecim] = useState<Record<string, number>>({});
+  const [islem, setIslem] = useState<Islem | null>(null);
 
   // Yükle sekmesinde sınır: depoda kalan (araçta olmayan); araç sekmesinde: araçtaki adet
   const sinir = (u: AracUrun) => (sekme === "yukle" ? u.depoda_kalan : u.arac);
@@ -31,18 +42,20 @@ export function AracListe({ urunler, aksiyon, yazabilir, ilkSekme }: { urunler: 
     if (v > 0) yeni[u.urun_id] = v; else delete yeni[u.urun_id];
     return yeni;
   });
-  const sekmeDegis = (s: Sekme) => { setSekme(s); setSecim({}); };
+  const sekmeDegis = (s: Sekme) => { setSekme(s); setSecim({}); setIslem(null); };
 
   const kalemler = Object.entries(secim).map(([urun_id, adet]) => ({ urun_id, adet }));
   const toplam = kalemler.reduce((a, k) => a + k.adet, 0);
   const aractaToplam = urunler.reduce((a, u) => a + u.arac, 0);
+  const urunAd = new Map(urunler.map((u) => [u.urun_id, u.ad_tr]));
 
   return (
-    <div className="flex flex-col gap-3 pb-28">
+    <div className="flex flex-col gap-3 pb-36">
       <div className="grid grid-cols-2 gap-2" role="tablist">
         <button type="button" role="tab" aria-selected={sekme === "yukle"} className={`btn py-3 ${sekme === "yukle" ? "" : "btn-ikincil"}`} onClick={() => sekmeDegis("yukle")}>Araca yükle</button>
         <button type="button" role="tab" aria-selected={sekme === "arac"} className={`btn py-3 ${sekme === "arac" ? "" : "btn-ikincil"}`} onClick={() => sekmeDegis("arac")}>Araçta ({aractaToplam})</button>
       </div>
+      {sekme === "arac" && <p className="alt-metin">Araçtaki ürünleri seç, sonra alttan <b>Sat</b>, <b>Bayiye ver</b> ya da <b>Depoya koy</b>.</p>}
       <input type="search" className="girdi py-3 text-base" placeholder="Ürün ara (ad veya kod)" value={ara} onChange={(e) => setAra(e.target.value)} aria-label="Ürün ara" />
 
       {liste.length === 0 && <p className="alt-metin py-6 text-center">{sekme === "yukle" ? "Stokta ürün yok." : "Araçta ürün yok."}</p>}
@@ -72,16 +85,126 @@ export function AracListe({ urunler, aksiyon, yazabilir, ilkSekme }: { urunler: 
         })}
       </ul>
 
-      {yazabilir && (
-        <form action={aksiyon} className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--cizgi)] bg-[var(--yuzey)] px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
-          <input type="hidden" name="tur" value={sekme === "yukle" ? "yukleme" : "bosaltma"} />
+      {yazabilir && sekme === "yukle" && (
+        <form action={aksiyonlar.hareket} className="alt-cubuk">
+          <input type="hidden" name="tur" value="yukleme" />
           <input type="hidden" name="kalemler" value={JSON.stringify(kalemler)} />
           <div className="mx-auto flex max-w-xl flex-col gap-2">
             <div className="alt-metin text-center">{kalemler.length === 0 ? "Ürün seçin" : `${kalemler.length} ürün · ${toplam} adet seçildi`}</div>
-            <Gonder metin={sekme === "yukle" ? `Araca yükle${toplam ? ` (${toplam})` : ""}` : `Araçtan düş${toplam ? ` (${toplam})` : ""}`} pasif={toplam === 0} />
+            <Gonder metin={`Araca yükle${toplam ? ` (${toplam})` : ""}`} pasif={toplam === 0} />
           </div>
         </form>
       )}
+
+      {yazabilir && sekme === "arac" && !islem && (
+        <div className="alt-cubuk">
+          <div className="mx-auto flex max-w-xl flex-col gap-2">
+            <div className="alt-metin text-center">{kalemler.length === 0 ? "Araçtan ürün seçin" : `${kalemler.length} ürün · ${toplam} adet seçildi`}</div>
+            <div className="grid grid-cols-3 gap-2">
+              <button type="button" className="btn py-3 disabled:opacity-50" disabled={!toplam} onClick={() => setIslem("satis")}>Sat</button>
+              <button type="button" className="btn py-3 disabled:opacity-50" disabled={!toplam} onClick={() => setIslem("konsinye")}>Bayiye ver</button>
+              <button type="button" className="btn btn-ikincil py-3 disabled:opacity-50" disabled={!toplam} onClick={() => setIslem("depo")}>Depoya koy</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {yazabilir && islem && (
+        <IslemPaneli islem={islem} kalemler={kalemler} urunAd={urunAd} musteriler={musteriler} fiyatlar={fiyatlar} aksiyonlar={aksiyonlar} kapat={() => setIslem(null)} />
+      )}
+    </div>
+  );
+}
+
+/** Alttan açılan panel: seçilen ürünlerle satış / konsinye / depoya koyma formu */
+function IslemPaneli({ islem, kalemler, urunAd, musteriler, fiyatlar, aksiyonlar, kapat }: {
+  islem: Islem; kalemler: { urun_id: string; adet: number }[]; urunAd: Map<string, string>;
+  musteriler: AracMusteri[]; fiyatlar: AracFiyatlar; aksiyonlar: { hareket: Aksiyon; satis: Aksiyon; konsinye: Aksiyon }; kapat: () => void;
+}) {
+  const [tur, setTur] = useState<"pesin" | "veresiye">("pesin");
+  const [musteri, setMusteri] = useState("");
+  const [elleFiyat, setElleFiyat] = useState<Record<string, string>>({});
+  const bayiler = musteriler.filter((m) => m.tip === "bayi");
+  const secilen = musteriler.find((m) => m.id === musteri);
+
+  // Önerilen fiyat: bayiyse bayi fiyatı, değilse liste fiyatı. Satışta elle değiştirilebilir.
+  const oneri = (urun: string) => {
+    const bayiFiyat = secilen?.tip === "bayi" ? fiyatlar[`${secilen.id}|${urun}`] : undefined;
+    return bayiFiyat ?? fiyatlar[`|${urun}`] ?? null;
+  };
+  const fiyat = (urun: string): number | null => {
+    const e = elleFiyat[urun];
+    if (e !== undefined && e.trim() !== "") return sayiOku(e);
+    return oneri(urun);
+  };
+  const fiyatEksik = islem === "satis" && kalemler.some((k) => { const f = fiyat(k.urun_id); return f === null || !Number.isFinite(f) || f < 0; });
+  const tutar = kalemler.reduce((a, k) => a + k.adet * (fiyat(k.urun_id) ?? 0), 0);
+
+  const baslik = islem === "satis" ? "Araçtan satış" : islem === "konsinye" ? "Bayiye konsinye ver" : "Depoya geri koy";
+  const aksiyon = islem === "satis" ? aksiyonlar.satis : islem === "konsinye" ? aksiyonlar.konsinye : aksiyonlar.hareket;
+  const gonderKalemler = islem === "satis" ? kalemler.map((k) => ({ ...k, birim_fiyat: fiyat(k.urun_id) })) : kalemler;
+  const musteriGerekli = islem === "konsinye" || (islem === "satis" && tur === "veresiye");
+  const pasif = fiyatEksik || (musteriGerekli && !musteri);
+  const gonderMetni = islem === "satis" ? `Satışı kaydet · ${eur(tutar)}` : islem === "konsinye" ? `Bayiye ver · ${eur(tutar)}` : "Depoya koy";
+
+  return (
+    <div className="fixed inset-0 z-20 flex flex-col justify-end bg-black/40" role="dialog" aria-modal="true" aria-label={baslik}>
+      <form action={aksiyon} className="max-h-[90vh] overflow-y-auto rounded-t-2xl bg-[var(--yuzey)] px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+        <div className="mx-auto flex max-w-xl flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold">{baslik}</h2>
+            <button type="button" className="btn btn-ikincil btn-kucuk" onClick={kapat}>Vazgeç</button>
+          </div>
+          <input type="hidden" name="kalemler" value={JSON.stringify(gonderKalemler)} />
+          {islem === "depo" && <input type="hidden" name="tur" value="bosaltma" />}
+
+          {islem === "satis" && (
+            <div className="grid grid-cols-2 gap-2">
+              <input type="hidden" name="tur_satis" value={tur} />
+              <button type="button" className={`btn py-3 ${tur === "pesin" ? "" : "btn-ikincil"}`} onClick={() => setTur("pesin")}>Peşin</button>
+              <button type="button" className={`btn py-3 ${tur === "veresiye" ? "" : "btn-ikincil"}`} onClick={() => setTur("veresiye")}>Veresiye</button>
+            </div>
+          )}
+          {(islem === "satis" || islem === "konsinye") && (
+            <label className="alan">
+              {islem === "konsinye" ? "Bayi" : tur === "veresiye" ? "Müşteri (zorunlu)" : "Müşteri (isteğe bağlı)"}
+              <select name="musteri_id" className="girdi py-3 text-base" value={musteri} onChange={(e) => { setMusteri(e.target.value); setElleFiyat({}); }} required={musteriGerekli}>
+                <option value="">— seçin —</option>
+                {(islem === "konsinye" ? bayiler : musteriler).map((m) => <option key={m.id} value={m.id}>{m.ad}{islem === "satis" && m.tip === "bayi" ? " (bayi)" : ""}</option>)}
+              </select>
+            </label>
+          )}
+
+          <ul className="flex flex-col divide-y divide-[var(--cizgi)] rounded-lg border border-[var(--cizgi)]">
+            {kalemler.map((k) => {
+              const f = fiyat(k.urun_id);
+              return (
+                <li key={k.urun_id} className="flex items-center gap-2 px-3 py-2">
+                  <div className="min-w-0 flex-1"><div className="font-medium leading-tight">{urunAd.get(k.urun_id)}</div><div className="alt-metin">{k.adet} adet</div></div>
+                  {islem === "satis" ? (
+                    <label className="flex items-center gap-1 text-sm">
+                      <input className="girdi h-11 w-20 text-right text-base" inputMode="decimal" aria-label={`${urunAd.get(k.urun_id)} birim fiyat`}
+                        value={elleFiyat[k.urun_id] ?? (oneri(k.urun_id) ?? "").toString()} placeholder="fiyat"
+                        onChange={(e) => setElleFiyat((s) => ({ ...s, [k.urun_id]: e.target.value.replace(/[^0-9.,]/g, "") }))} /> €
+                    </label>
+                  ) : islem === "konsinye" ? (
+                    <span className="text-sm">{f === null ? "fiyat yok" : `${eur(f)} · ${eur(f * k.adet)}`}</span>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          {fiyatEksik && <p className="bildirim bildirim-hata">Fiyatı olmayan ürüne satış fiyatı yazın.</p>}
+          {islem === "konsinye" && musteri && <p className="alt-metin">Fiyatlar bu bayiye özel konsinye fiyatlarıdır.</p>}
+
+          {islem !== "depo" && <input name="notlar" className="girdi py-3 text-base" placeholder="Not (isteğe bağlı)" />}
+          {islem === "depo" && <input name="aciklama" className="girdi py-3 text-base" placeholder="Not (isteğe bağlı)" />}
+          {(islem === "konsinye" || (islem === "satis" && tur === "veresiye")) && (
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="limit_onay" className="h-5 w-5" /> Limit aşılırsa yine de kaydet</label>
+          )}
+          <Gonder metin={gonderMetni} pasif={pasif} />
+        </div>
+      </form>
     </div>
   );
 }
