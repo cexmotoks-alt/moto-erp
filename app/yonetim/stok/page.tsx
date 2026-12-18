@@ -27,6 +27,7 @@ export default async function Stok({ searchParams }: { searchParams: Promise<{ o
       <Baslik baslik="Stok" alt="Stok, hareketlerin toplamıdır: alım girer, satış ve konsinye düşer. Elle yazılmaz, sayımla düzeltilir.">
         <Link className={`btn ${ara.filtre === "kritik" ? "" : "btn-ikincil"} btn-kucuk`} href="/yonetim/stok?filtre=kritik">Sadece kritik</Link>
         <Link className="btn btn-ikincil btn-kucuk" href="/yonetim/stok">Tümü</Link>
+        <Link className="btn btn-kucuk" href="/yonetim/arac">Araç stoğu</Link>
       </Baslik>
       <Bildirim ara={ara} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
