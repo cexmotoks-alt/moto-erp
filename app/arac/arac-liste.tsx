@@ -20,9 +20,9 @@ function Gonder({ metin, pasif }: { metin: string; pasif: boolean }) {
 }
 
 /** Telefon için: ürün ara, − / + ile adet seç; araca yükle, ya da araçtan sat / bayiye ver / depoya koy. */
-export function AracListe({ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir, ilkSekme }: {
+export function AracListe({ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir, limitGecebilir, ilkSekme }: {
   urunler: AracUrun[]; musteriler: AracMusteri[]; fiyatlar: AracFiyatlar;
-  aksiyonlar: { hareket: Aksiyon; satis: Aksiyon; konsinye: Aksiyon }; yazabilir: boolean; ilkSekme: Sekme;
+  aksiyonlar: { hareket: Aksiyon; satis: Aksiyon; konsinye: Aksiyon }; yazabilir: boolean; limitGecebilir: boolean; ilkSekme: Sekme;
 }) {
   const [sekme, setSekme] = useState<Sekme>(ilkSekme);
   const [ara, setAra] = useState("");
@@ -110,16 +110,16 @@ export function AracListe({ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir
       )}
 
       {yazabilir && islem && (
-        <IslemPaneli islem={islem} kalemler={kalemler} urunAd={urunAd} musteriler={musteriler} fiyatlar={fiyatlar} aksiyonlar={aksiyonlar} kapat={() => setIslem(null)} />
+        <IslemPaneli islem={islem} kalemler={kalemler} urunAd={urunAd} musteriler={musteriler} fiyatlar={fiyatlar} aksiyonlar={aksiyonlar} limitGecebilir={limitGecebilir} kapat={() => setIslem(null)} />
       )}
     </div>
   );
 }
 
 /** Alttan açılan panel: seçilen ürünlerle satış / konsinye / depoya koyma formu */
-function IslemPaneli({ islem, kalemler, urunAd, musteriler, fiyatlar, aksiyonlar, kapat }: {
+function IslemPaneli({ islem, kalemler, urunAd, musteriler, fiyatlar, aksiyonlar, limitGecebilir, kapat }: {
   islem: Islem; kalemler: { urun_id: string; adet: number }[]; urunAd: Map<string, string>;
-  musteriler: AracMusteri[]; fiyatlar: AracFiyatlar; aksiyonlar: { hareket: Aksiyon; satis: Aksiyon; konsinye: Aksiyon }; kapat: () => void;
+  musteriler: AracMusteri[]; fiyatlar: AracFiyatlar; aksiyonlar: { hareket: Aksiyon; satis: Aksiyon; konsinye: Aksiyon }; limitGecebilir: boolean; kapat: () => void;
 }) {
   const [tur, setTur] = useState<"pesin" | "veresiye">("pesin");
   const [musteri, setMusteri] = useState("");
@@ -199,7 +199,7 @@ function IslemPaneli({ islem, kalemler, urunAd, musteriler, fiyatlar, aksiyonlar
 
           {islem !== "depo" && <input name="notlar" className="girdi py-3 text-base" placeholder="Not (isteğe bağlı)" />}
           {islem === "depo" && <input name="aciklama" className="girdi py-3 text-base" placeholder="Not (isteğe bağlı)" />}
-          {(islem === "konsinye" || (islem === "satis" && tur === "veresiye")) && (
+          {limitGecebilir && (islem === "konsinye" || (islem === "satis" && tur === "veresiye")) && (
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="limit_onay" className="h-5 w-5" /> Limit aşılırsa yine de kaydet</label>
           )}
           <Gonder metin={gonderMetni} pasif={pasif} />

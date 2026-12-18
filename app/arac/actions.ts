@@ -1,7 +1,7 @@
 "use server";
 import { calistir, rpc } from "@/lib/aksiyon";
 import { formMetin } from "@/lib/bicim";
-import { profilAl, yoneticiSart } from "@/lib/oturum";
+import { rolSart } from "@/lib/oturum";
 
 /** Telefondan gelen seçim (JSON). Adet, fiyat ve araç kontrolünü veritabanı yapar. */
 function kalemOku(f: FormData): unknown {
@@ -11,9 +11,9 @@ const adetToplam = (k: unknown) => (Array.isArray(k) ? k.reduce((a, x) => a + Nu
 
 /** Araca yükle / araçtan depoya geri koy */
 export async function aracHareket(f: FormData) {
-  await yoneticiSart();
+  await rolSart("yonetici", "arac");
   const tur = formMetin(f, "tur") === "bosaltma" ? "bosaltma" : "yukleme";
-  await calistir(`/yonetim/arac${tur === "bosaltma" ? "?sekme=arac" : ""}`, async () => {
+  await calistir(`/arac${tur === "bosaltma" ? "?sekme=arac" : ""}`, async () => {
     const n = await rpc<number>("arac_hareket", { p_tur: tur, p_kalemler: kalemOku(f), p_aciklama: formMetin(f, "aciklama") });
     return tur === "yukleme" ? `Araca ${n} adet yüklendi` : `${n} adet depoya geri kondu`;
   });
@@ -21,14 +21,13 @@ export async function aracHareket(f: FormData) {
 
 /** Araçtan satış (peşin / veresiye): satış onaylı yazılır, depo ve araç düşer */
 export async function aracSatis(f: FormData) {
-  await yoneticiSart();
-  const p = await profilAl();
-  await calistir("/yonetim/arac?sekme=arac", async () => {
+  const p = await rolSart("yonetici", "arac");
+  await calistir("/arac?sekme=arac", async () => {
     const kalemler = kalemOku(f);
     const tur = formMetin(f, "tur_satis") === "veresiye" ? "veresiye" : "pesin";
     const kod = await rpc<string>("arac_satis", {
       p_kalemler: kalemler, p_tur: tur, p_musteri: formMetin(f, "musteri_id") || null,
-      p_notlar: formMetin(f, "notlar"), p_olusturan: p?.ad || p?.email || "yonetici", p_limit_onay: f.get("limit_onay") === "on",
+      p_notlar: formMetin(f, "notlar"), p_olusturan: p.ad || p.email || (p.rol === "arac" ? "araç elemanı" : "yonetici"), p_limit_onay: f.get("limit_onay") === "on",
     });
     return `Satış ${kod} kaydedildi (${adetToplam(kalemler)} adet, ${tur === "pesin" ? "peşin: kasaya girdi" : "veresiye: borca yazıldı"})`;
   });
@@ -36,8 +35,8 @@ export async function aracSatis(f: FormData) {
 
 /** Araçtan bayiye konsinye */
 export async function aracKonsinye(f: FormData) {
-  await yoneticiSart();
-  await calistir("/yonetim/arac?sekme=arac", async () => {
+  await rolSart("yonetici", "arac");
+  await calistir("/arac?sekme=arac", async () => {
     const kalemler = kalemOku(f);
     await rpc("arac_konsinye", { p_musteri: formMetin(f, "musteri_id"), p_kalemler: kalemler, p_limit_onay: f.get("limit_onay") === "on", p_aciklama: formMetin(f, "notlar") });
     return `${adetToplam(kalemler)} adet bayiye konsinye verildi`;

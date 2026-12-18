@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { supabase } from "./supabase/sunucu";
 
-export type Rol = "yonetici" | "ortak" | "bayi";
+export type Rol = "yonetici" | "ortak" | "bayi" | "arac";
 export interface Profil {
   id: string;
   rol: Rol | null;
@@ -26,6 +26,7 @@ export const profilAl = cache(async (): Promise<Profil | null> => {
 export async function rolSart(...roller: Rol[]): Promise<Profil> {
   const p = await profilAl();
   if (!p) redirect("/giris");
+  if (p.rol === "arac" && !roller.includes("arac")) redirect("/arac"); // araç elemanı sadece araç bölümünü görür
   if (!p.rol || !roller.includes(p.rol)) redirect("/yetkisiz");
   return p;
 }

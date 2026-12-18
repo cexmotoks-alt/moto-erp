@@ -17,7 +17,7 @@ export default async function proxy(req: NextRequest) {
   });
   const { data: { user } } = await db.auth.getUser();
   const yol = req.nextUrl.pathname;
-  if (!user && (yol.startsWith("/yonetim") || yol.startsWith("/bayi"))) {
+  if (!user && (yol.startsWith("/yonetim") || yol.startsWith("/bayi") || yol.startsWith("/arac"))) {
     const u = req.nextUrl.clone();
     u.pathname = "/giris";
     u.search = "";
