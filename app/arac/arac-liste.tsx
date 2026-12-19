@@ -8,7 +8,7 @@ export interface AracMusteri { id: string; ad: string; tip: "bayi" | "perakende"
 /** anahtar: `${musteri_id ?? ""}|${urun_id}` → önerilen birim fiyat (€). Boş müşteri = liste fiyatı. */
 export type AracFiyatlar = Record<string, number | null>;
 type Aksiyon = (f: FormData) => Promise<void>;
-type Sekme = "yukle" | "arac";
+type Sekme = "yukle" | "arac" | "sayim";
 type Islem = "satis" | "konsinye" | "depo";
 
 const kucuk = (s: string) => s.toLocaleLowerCase("tr");
@@ -20,11 +20,93 @@ function Gonder({ metin, pasif }: { metin: string; pasif: boolean }) {
 }
 
 /** Telefon için: ürün ara, − / + ile adet seç; araca yükle, ya da araçtan sat / bayiye ver / depoya koy. */
-export function AracListe({ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir, limitGecebilir, ilkSekme }: {
+export function AracListe({ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir, limitGecebilir, ilkSekme, sayim }: {
   urunler: AracUrun[]; musteriler: AracMusteri[]; fiyatlar: AracFiyatlar;
   aksiyonlar: { hareket: Aksiyon; satis: Aksiyon; konsinye: Aksiyon }; yazabilir: boolean; limitGecebilir: boolean; ilkSekme: Sekme;
+  /** Sayım açıksa: araçtaki ve depodaki gerçek adet girilir */
+  sayim?: Aksiyon;
 }) {
-  const [sekme, setSekme] = useState<Sekme>(ilkSekme);
+  const [sekme, setSekme] = useState<Sekme>(ilkSekme === "sayim" && !sayim ? "yukle" : ilkSekme);
+  if (sekme === "sayim" && sayim) return <SayimListe urunler={urunler} gonder={sayim} sekmeler={<Sekmeler sekme={sekme} degis={setSekme} aracta={urunler.reduce((a, u) => a + u.arac, 0)} sayimVar />} />;
+  return <AracIslem {...{ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir, limitGecebilir, sekme, setSekme, sayimVar: !!sayim }} />;
+}
+
+function Sekmeler({ sekme, degis, aracta, sayimVar }: { sekme: Sekme; degis: (s: Sekme) => void; aracta: number; sayimVar: boolean }) {
+  const b = (s: Sekme, ad: string) => (
+    <button type="button" role="tab" aria-selected={sekme === s} className={`btn py-3 ${sekme === s ? "" : "btn-ikincil"}`} onClick={() => degis(s)}>{ad}</button>
+  );
+  return (
+    <div className={`grid ${sayimVar ? "grid-cols-3" : "grid-cols-2"} gap-2`} role="tablist">
+      {b("yukle", "Araca yükle")}{b("arac", `Araçta (${aracta})`)}{sayimVar && b("sayim", "Sayım")}
+    </div>
+  );
+}
+
+/** Sayım: her ürün için araçtaki ve depoda kalan gerçek adet. Sadece değişen ürünler gönderilir. */
+function SayimListe({ urunler, gonder, sekmeler }: { urunler: AracUrun[]; gonder: Aksiyon; sekmeler: React.ReactNode }) {
+  const [ara, setAra] = useState("");
+  const [deger, setDeger] = useState<Record<string, { arac: string; depoda: string }>>({});
+  const ilkDeger = (u: AracUrun) => ({ arac: String(u.arac), depoda: String(Math.max(u.depo - u.arac, 0)) });
+  const liste = useMemo(() => {
+    const q = kucuk(ara.trim());
+    return urunler.filter((u) => !q || kucuk(`${u.ad_tr} ${u.kod}`).includes(q));
+  }, [urunler, ara]);
+  const yaz = (u: AracUrun, alan: "arac" | "depoda", v: string) =>
+    setDeger((s) => ({ ...s, [u.urun_id]: { ...(s[u.urun_id] ?? ilkDeger(u)), [alan]: v.replace(/[^0-9]/g, "").slice(0, 6) } }));
+  const degisen = urunler.flatMap((u) => {
+    const d = deger[u.urun_id];
+    if (!d) return [];
+    const i = ilkDeger(u);
+    if (d.arac === i.arac && d.depoda === i.depoda && u.depo === u.arac + Number(i.depoda)) return [];
+    return [{ urun_id: u.urun_id, arac: d.arac === "" ? null : Number(d.arac), depoda: d.depoda === "" ? null : Number(d.depoda) }];
+  });
+  const bosVar = degisen.some((k) => k.arac === null || k.depoda === null);
+  return (
+    <div className="flex flex-col gap-3 pb-36">
+      {sekmeler}
+      <p className="alt-metin">Her ürün için <b>araçtaki</b> ve <b>depoda kalan</b> gerçek adedi yazın. Kaydedince depo stoğu = araçtaki + depoda kalan olur. Sadece değiştirdiğiniz ürünler kaydedilir.</p>
+      <input type="search" className="girdi py-3 text-base" placeholder="Ürün ara (ad veya kod)" value={ara} onChange={(e) => setAra(e.target.value)} aria-label="Ürün ara" />
+      <ul className="flex flex-col gap-2">
+        {liste.map((u) => {
+          const d = deger[u.urun_id] ?? ilkDeger(u);
+          const degisti = degisen.some((k) => k.urun_id === u.urun_id);
+          return (
+            <li key={u.urun_id} className={`kart flex flex-col gap-2 !p-3 ${degisti ? "!border-[var(--vurgu)]" : ""}`}>
+              <div>
+                <div className="font-semibold leading-tight">{u.ad_tr}</div>
+                <div className="alt-metin mt-0.5"><span className="font-mono">{u.kod}</span> · Sistemde: depo {u.depo}, araçta {u.arac}</div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="alt-metin flex items-center gap-2">Araçta
+                  <input className="girdi h-11 w-full text-center text-base" inputMode="numeric" aria-label={`${u.ad_tr} araçta`} value={d.arac} onChange={(e) => yaz(u, "arac", e.target.value)} />
+                </label>
+                <label className="alt-metin flex items-center gap-2">Depoda
+                  <input className="girdi h-11 w-full text-center text-base" inputMode="numeric" aria-label={`${u.ad_tr} depoda kalan`} value={d.depoda} onChange={(e) => yaz(u, "depoda", e.target.value)} />
+                </label>
+              </div>
+              {degisti && <div className="alt-metin">Yeni depo stoğu: <b>{Number(d.arac || 0) + Number(d.depoda || 0)}</b></div>}
+            </li>
+          );
+        })}
+      </ul>
+      <form action={gonder} className="alt-cubuk">
+        <input type="hidden" name="kalemler" value={JSON.stringify(degisen)} />
+        <div className="mx-auto flex max-w-xl flex-col gap-2">
+          {bosVar
+            ? <div className="bildirim bildirim-hata text-center">Boş kutu var: hiç yoksa 0 yazın.</div>
+            : <div className="alt-metin text-center">{degisen.length === 0 ? "Değişen ürün yok" : `${degisen.length} üründe sayım değişti`}</div>}
+          <Gonder metin={`Sayımı kaydet${degisen.length ? ` (${degisen.length})` : ""}`} pasif={degisen.length === 0 || bosVar} />
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function AracIslem({ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir, limitGecebilir, sekme, setSekme, sayimVar }: {
+  urunler: AracUrun[]; musteriler: AracMusteri[]; fiyatlar: AracFiyatlar;
+  aksiyonlar: { hareket: Aksiyon; satis: Aksiyon; konsinye: Aksiyon }; yazabilir: boolean; limitGecebilir: boolean;
+  sekme: Sekme; setSekme: (s: Sekme) => void; sayimVar: boolean;
+}) {
   const [ara, setAra] = useState("");
   const [secim, setSecim] = useState<Record<string, number>>({});
   const [islem, setIslem] = useState<Islem | null>(null);
@@ -61,10 +143,7 @@ export function AracListe({ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir
 
   return (
     <div className="flex flex-col gap-3 pb-36">
-      <div className="grid grid-cols-2 gap-2" role="tablist">
-        <button type="button" role="tab" aria-selected={sekme === "yukle"} className={`btn py-3 ${sekme === "yukle" ? "" : "btn-ikincil"}`} onClick={() => sekmeDegis("yukle")}>Araca yükle</button>
-        <button type="button" role="tab" aria-selected={sekme === "arac"} className={`btn py-3 ${sekme === "arac" ? "" : "btn-ikincil"}`} onClick={() => sekmeDegis("arac")}>Araçta ({aractaToplam})</button>
-      </div>
+      <Sekmeler sekme={sekme} degis={sekmeDegis} aracta={aractaToplam} sayimVar={sayimVar} />
       {sekme === "yukle" && urunler.some((u) => u.ilk) && <p className="alt-metin"><b>İlk yükleme</b> yazan üründe sistemdeki depo adedinden fazlasını koyabilirsiniz. Depoda kalan adedi de sayıp yazın; depo stoğu buna göre güncellenir (araçtaki + depoda kalan). Bu bir kez yapılır.</p>}
       {sekme === "arac" && <p className="alt-metin">Araçtaki ürünleri seç, sonra alttan <b>Sat</b>, <b>Bayiye ver</b> ya da <b>Depoya koy</b>.</p>}
       <input type="search" className="girdi py-3 text-base" placeholder="Ürün ara (ad veya kod)" value={ara} onChange={(e) => setAra(e.target.value)} aria-label="Ürün ara" />

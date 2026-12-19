@@ -5,7 +5,7 @@ import { rolSart } from "@/lib/oturum";
 import { supabase } from "@/lib/supabase/sunucu";
 import { AracListe, type AracFiyatlar, type AracMusteri, type AracUrun } from "./arac-liste";
 import { AracBorclar, AracKasasi, KonsinyeFiyatlari, YeniMusteri, type AracKonsFiyat, type AracBorc, type AracKasaOzet, type AracKasaSatir } from "./kasa-borc";
-import { aracHareket, aracKasaTeslim, aracKonsinye, aracMusteriEkle, aracSatis, aracTahsilat } from "./actions";
+import { aracHareket, aracKasaTeslim, aracKonsinye, aracMusteriEkle, aracSatis, aracSayim, aracTahsilat } from "./actions";
 
 type Bolum = "stok" | "kasa" | "borc" | "kons";
 
@@ -16,7 +16,7 @@ export default async function Arac({ searchParams }: { searchParams: Promise<{ o
   const bayi = bolum === "kons" && /^[0-9a-f-]{36}$/i.test(ara.bayi ?? "") ? ara.bayi! : "";
   const db = await supabase();
   // Ekran verisi sadece araç fonksiyonlarından gelir: araç elemanı maliyet ve ana kasayı göremez
-  const [{ data: oz }, { data }, { data: mus }, { data: fy }, { data: df }, { data: br }, { data: kf }] = await Promise.all([
+  const [{ data: oz }, { data }, { data: mus }, { data: fy }, { data: df }, { data: br }, { data: kf }, { data: sayimAcik }] = await Promise.all([
     db.rpc("arac_kasa_ozet"),
     bolum === "stok" ? db.rpc("arac_stok_listesi") : Promise.resolve({ data: [] }),
     bolum === "stok" || bolum === "kons" ? db.rpc("arac_musteri_listesi") : Promise.resolve({ data: [] }),
@@ -24,6 +24,7 @@ export default async function Arac({ searchParams }: { searchParams: Promise<{ o
     bolum === "kasa" ? db.rpc("arac_kasa_defteri", { p_adet: 30 }) : Promise.resolve({ data: [] }),
     bolum === "borc" ? db.rpc("arac_musteri_borclari") : Promise.resolve({ data: [] }),
     bayi ? db.rpc("arac_konsinye_fiyatlari", { p_musteri: bayi }) : Promise.resolve({ data: [] }),
+    bolum === "stok" ? db.rpc("arac_sayim_acik_mi") : Promise.resolve({ data: false }),
   ]);
   const ozet = ((oz ?? [])[0] ?? { bakiye_eur: 0, bugun_satis_eur: 0, bugun_tahsilat_eur: 0, son_teslim: null }) as AracKasaOzet;
   const urunler = (data ?? []) as AracUrun[];
@@ -48,7 +49,8 @@ export default async function Arac({ searchParams }: { searchParams: Promise<{ o
         <AracListe key={ara.ok ?? ""} urunler={urunler} musteriler={(mus ?? []) as AracMusteri[]} fiyatlar={fiyatlar}
           aksiyonlar={{ hareket: aracHareket, satis: aracSatis, konsinye: aracKonsinye }}
           yazabilir={p.rol === "yonetici" || p.rol === "arac"} limitGecebilir={p.rol === "yonetici"}
-          ilkSekme={ara.alt === "arac" ? "arac" : "yukle"} />
+          ilkSekme={ara.alt === "arac" ? "arac" : ara.alt === "sayim" ? "sayim" : "yukle"}
+          sayim={sayimAcik === true ? aracSayim : undefined} />
       )}
       {bolum === "kasa" && <AracKasasi ozet={ozet} defter={(df ?? []) as AracKasaSatir[]} teslim={p.rol === "yonetici" ? aracKasaTeslim : undefined} />}
       {bolum === "borc" && (p.rol === "yonetici" || p.rol === "arac") && <YeniMusteri ekle={aracMusteriEkle} />}

@@ -82,3 +82,12 @@ export async function aracMusteriEkle(f: FormData) {
     return `${ad} müşteri olarak kaydedildi. Peşin satışta hemen seçilebilir; veresiye ve konsinye için yöneticinin limit girmesi gerekir.`;
   });
 }
+
+/** Araç ekranından sayım: araçtaki ve depoda kalan gerçek adet; depo stoğu buna göre güncellenir */
+export async function aracSayim(f: FormData) {
+  await rolSart("yonetici", "arac");
+  await calistir("/arac?alt=sayim", async () => {
+    const n = await rpc<number>("arac_sayim", { p_kalemler: kalemOku(f), p_aciklama: formMetin(f, "aciklama") });
+    return `Sayım kaydedildi: ${n} üründe depo ve araç stoğu güncellendi`;
+  });
+}

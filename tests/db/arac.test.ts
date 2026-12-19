@@ -355,3 +355,44 @@ describe("Araç ilk yüklemesi: pasif ürün", () => {
     expect(n).toBe(3);
   }));
 });
+
+describe("Araç ekranından sayım", () => {
+  const eleman = async (b: Parameters<Parameters<typeof islemde>[0]>[0]) => {
+    const id = (await b.tek(`insert into auth.users (email) values ('eleman4@test.local') returning id`)).id as string;
+    await b.q(`update profiller set rol = 'arac' where id = $1`, [id]);
+    return id;
+  };
+  const say = (k: unknown) => [`select arac_sayim($1::jsonb, 'test') as n`, [JSON.stringify(k)]] as [string, unknown[]];
+
+  it("eleman gerçek adedi girer: depo = araçta + depoda, araç adedi sayıma gelir (daha önce yüklenmiş üründe de)", () => islemde(async (b) => {
+    const k = await kur(b);
+    const e = await eleman(b);
+    const u = await k.urun("Buf", 5);
+    const v = await k.urun("Kask", 5);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 10, 1)`, [u]);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 4, 1)`, [v]);
+    await b.olarak("ortak", e, ...hareket("yukleme", [{ urun_id: u, adet: 5 }]));
+    await b.olarak("ortak", e, ...hareket("yukleme", [{ urun_id: v, adet: 4 }]));
+    expect((await b.olarak("ortak", e, `select arac_sayim_acik_mi() as a`))[0].a).toBe(true);
+    const [{ n }] = await b.olarak("ortak", e, ...say([{ urun_id: u, arac: 8, depoda: 7 }, { urun_id: v, arac: 1, depoda: 0 }, { urun_id: v, arac: 1, depoda: 0 }]));
+    expect(n).toBe(2); // aynı değer ikinci kez gelince değişiklik yok
+    let a = await b.tek(`select depo, arac, depoda_kalan from arac_stogu where urun_id = $1`, [u]);
+    expect([a.depo, a.arac, a.depoda_kalan]).toEqual([15, 8, 7]);
+    a = await b.tek(`select depo, arac from arac_stogu where urun_id = $1`, [v]);
+    expect([a.depo, a.arac]).toEqual([1, 1]);
+    expect((await b.tek(`select aciklama from stok_hareketleri where urun_id = $1 and tur = 'sayim'`, [u])).aciklama).toMatch(/Araç sayımı: araçta 8, depoda 7/);
+    await expect(b.olarak("ortak", e, ...say([{ urun_id: u, arac: 1, depoda: null }]))).rejects.toThrow(/Depoda kalan adet geçersiz/);
+  }));
+
+  it("sayım kapalıysa eleman yapamaz (yönetici yapar); ortak ve bayi hiç yapamaz", () => islemde(async (b) => {
+    const k = await kur(b);
+    const e = await eleman(b);
+    const u = await k.urun("Buf", 5);
+    await b.q(`update ayarlar set deger = 'false' where anahtar = 'arac_sayim_acik'`);
+    await expect(b.olarak("ortak", e, ...say([{ urun_id: u, arac: 1, depoda: 1 }]))).rejects.toThrow(/sayımı şu an kapalı/);
+    await expect(b.olarak("ortak", k.ortak, ...say([{ urun_id: u, arac: 1, depoda: 1 }]))).rejects.toThrow(/YETKİ YOK/);
+    await expect(b.olarak("bayi", k.bayi, ...say([{ urun_id: u, arac: 1, depoda: 1 }]))).rejects.toThrow(/YETKİ YOK/);
+    const [{ n }] = await b.olarak("yonetici", k.yonetici, ...say([{ urun_id: u, arac: 1, depoda: 2 }]));
+    expect(n).toBe(1);
+  }));
+});
