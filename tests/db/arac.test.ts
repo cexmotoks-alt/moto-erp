@@ -246,3 +246,21 @@ describe("Araçtan tahsilat", () => {
     expect(await ana()).toBe(once + 40);
   }));
 });
+
+describe("Araçtan yeni müşteri", () => {
+  it("eleman müşteri açar; şartlar 0 başlar; aynı ad+telefon ikinci kez açılmaz; bayi/ortak açamaz", () => islemde(async (b) => {
+    const k = await kur(b);
+    const e = (await b.tek(`insert into auth.users (email) values ('eleman4@test.local') returning id`)).id as string;
+    await b.q(`update profiller set rol = 'arac', ad = 'Ali' where id = $1`, [e]);
+    const [{ id }] = await b.olarak("ortak", e, `select arac_musteri_ekle('Yeni Kurye', 'perakende', '044 123 456', 'Prizren') as id`);
+    const m = await b.tek(`select kod, tip, telefon, sehir, konsinye_limit_eur, indirim_orani, notlar from musteriler where id = $1`, [id]);
+    expect([m.tip, m.telefon, m.sehir, Number(m.konsinye_limit_eur), Number(m.indirim_orani)]).toEqual(["perakende", "044 123 456", "Prizren", 0, 0]);
+    expect(m.kod).toMatch(/^MUS-/);
+    expect(m.notlar).toContain("Ali");
+    expect((await b.olarak("ortak", e, `select * from arac_musteri_listesi() where id = $1`, [id])).length).toBe(1);
+    await expect(b.olarak("ortak", e, `select arac_musteri_ekle('yeni kurye', 'perakende', '044123456')`)).rejects.toThrow(/zaten var/);
+    await expect(b.olarak("ortak", e, `select arac_musteri_ekle('X', 'perakende')`)).rejects.toThrow(/adını yazın/);
+    await expect(b.olarak("bayi", k.bayi, `select arac_musteri_ekle('Başka', 'perakende')`)).rejects.toThrow(/YETKİ YOK/);
+    await expect(b.olarak("ortak", k.ortak, `select arac_musteri_ekle('Başka', 'perakende')`)).rejects.toThrow(/YETKİ YOK/);
+  }));
+});

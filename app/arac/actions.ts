@@ -62,3 +62,16 @@ export async function aracTahsilat(f: FormData) {
     return `${eur(tutar)} tahsil edildi, araç kasasına girdi. Kalan borç: ${eur(kalan)}`;
   });
 }
+
+/** Araçtan yeni müşteri kaydı (şartlar 0 başlar, yönetici belirler) */
+export async function aracMusteriEkle(f: FormData) {
+  await rolSart("yonetici", "arac");
+  await calistir("/arac?sekme=borc", async () => {
+    const ad = formMetin(f, "ad");
+    await rpc("arac_musteri_ekle", {
+      p_ad: ad, p_tip: formMetin(f, "tip") === "bayi" ? "bayi" : "perakende",
+      p_telefon: formMetin(f, "telefon"), p_sehir: formMetin(f, "sehir"), p_not: formMetin(f, "notlar"),
+    });
+    return `${ad} müşteri olarak kaydedildi. Peşin satışta hemen seçilebilir; veresiye ve konsinye için yöneticinin limit girmesi gerekir.`;
+  });
+}

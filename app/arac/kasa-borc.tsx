@@ -51,6 +51,29 @@ export function AracKasasi({ ozet, defter, teslim }: { ozet: AracKasaOzet; defte
 }
 
 /** Müşteri borçları: açık veresiye borcu ve bayideki konsinye mal */
+/** Yeni müşteri kaydı (araç elemanı ve yönetici) */
+export function YeniMusteri({ ekle }: { ekle: (f: FormData) => Promise<void> }) {
+  return (
+    <details className="kart">
+      <summary className="btn w-full cursor-pointer py-3 text-base">+ Yeni müşteri</summary>
+      <form action={ekle} className="mt-3 flex flex-col gap-3">
+        <Alan etiket="Ad / firma (zorunlu)"><input name="ad" className="girdi py-3 text-base" required minLength={2} /></Alan>
+        <Alan etiket="Tür">
+          <select name="tip" className="girdi py-3 text-base" defaultValue="perakende">
+            <option value="perakende">Perakende (kurye, bireysel)</option>
+            <option value="bayi">Bayi</option>
+          </select>
+        </Alan>
+        <Alan etiket="Telefon"><input name="telefon" type="tel" className="girdi py-3 text-base" /></Alan>
+        <Alan etiket="Şehir"><input name="sehir" className="girdi py-3 text-base" /></Alan>
+        <input name="notlar" className="girdi py-3 text-base" placeholder="Not (isteğe bağlı)" />
+        <p className="alt-metin">Peşin satışta hemen seçilebilir. Veresiye ve bayiye konsinye için limiti yönetici girer.</p>
+        <button className="btn w-full py-3 text-base">Müşteriyi kaydet</button>
+      </form>
+    </details>
+  );
+}
+
 export function AracBorclar({ borclar, tahsilat }: { borclar: AracBorc[]; tahsilat?: (f: FormData) => Promise<void> }) {
   const toplam = borclar.reduce((a, b) => a + Number(b.kalan_borc_eur), 0);
   return (

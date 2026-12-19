@@ -4,8 +4,8 @@ import { eur } from "@/lib/bicim";
 import { rolSart } from "@/lib/oturum";
 import { supabase } from "@/lib/supabase/sunucu";
 import { AracListe, type AracFiyatlar, type AracMusteri, type AracUrun } from "./arac-liste";
-import { AracBorclar, AracKasasi, type AracBorc, type AracKasaOzet, type AracKasaSatir } from "./kasa-borc";
-import { aracHareket, aracKasaTeslim, aracKonsinye, aracSatis, aracTahsilat } from "./actions";
+import { AracBorclar, AracKasasi, YeniMusteri, type AracBorc, type AracKasaOzet, type AracKasaSatir } from "./kasa-borc";
+import { aracHareket, aracKasaTeslim, aracKonsinye, aracMusteriEkle, aracSatis, aracTahsilat } from "./actions";
 
 type Bolum = "stok" | "kasa" | "borc";
 
@@ -39,7 +39,7 @@ export default async function Arac({ searchParams }: { searchParams: Promise<{ o
       <nav className="grid grid-cols-3 gap-2" role="tablist" aria-label="Araç bölümleri">
         {sekme("stok", "Stok ve satış", "/arac")}
         {sekme("kasa", "Araç kasası", "/arac?sekme=kasa")}
-        {sekme("borc", "Borçlar", "/arac?sekme=borc")}
+        {sekme("borc", "Müşteriler", "/arac?sekme=borc")}
       </nav>
       {bolum === "stok" && (
         <AracListe key={ara.ok ?? ""} urunler={urunler} musteriler={(mus ?? []) as AracMusteri[]} fiyatlar={fiyatlar}
@@ -48,6 +48,7 @@ export default async function Arac({ searchParams }: { searchParams: Promise<{ o
           ilkSekme={ara.alt === "arac" ? "arac" : "yukle"} />
       )}
       {bolum === "kasa" && <AracKasasi ozet={ozet} defter={(df ?? []) as AracKasaSatir[]} teslim={p.rol === "yonetici" ? aracKasaTeslim : undefined} />}
+      {bolum === "borc" && (p.rol === "yonetici" || p.rol === "arac") && <YeniMusteri ekle={aracMusteriEkle} />}
       {bolum === "borc" && <AracBorclar borclar={(br ?? []) as AracBorc[]} tahsilat={p.rol === "yonetici" || p.rol === "arac" ? aracTahsilat : undefined} />}
     </>
   );
