@@ -5,7 +5,7 @@ export interface AracKasaOzet { bakiye_eur: number; bugun_satis_eur: number; bug
 export interface AracKasaSatir { id: number; tarih: string; yon: "giris" | "cikis"; tur: string; tutar: number; aciklama: string; bakiye: number }
 export interface AracBorc { musteri_id: string; ad: string; tip: string; kalan_borc_eur: number; konsinye_adet: number; konsinye_deger_eur: number }
 
-const TUR: Record<string, string> = { satis: "Satış", tahsilat: "Tahsilat", teslim: "Ana kasaya teslim", iptal: "İptal", duzeltme: "Düzeltme" };
+const TUR: Record<string, string> = { satis: "Satış", tahsilat: "Tahsilat", yol_yardim: "Yol yardım", teslim: "Ana kasaya teslim", iptal: "İptal", duzeltme: "Düzeltme" };
 const zaman = (v: string | null) => v ? new Date(v).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
 
 /** Araç kasası: bakiye, bugünkü satış, son hareketler; yöneticide "teslim aldım" formu */

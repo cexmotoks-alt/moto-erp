@@ -91,3 +91,28 @@ export async function aracSayim(f: FormData) {
     return `Sayım kaydedildi: ${n} üründe depo ve araç stoğu güncellendi`;
   });
 }
+
+/** Yol yardım kaydı: peşin ücret araç kasasına, veresiye müşterinin borcuna */
+export async function aracYolYardim(f: FormData) {
+  const p = await rolSart("yonetici", "arac");
+  await calistir("/arac?sekme=yol", async () => {
+    const odeme = ["pesin", "veresiye", "ucretsiz"].includes(formMetin(f, "odeme")) ? formMetin(f, "odeme") : "pesin";
+    const tutar = odeme === "ucretsiz" ? 0 : formSayi(f, "tutar", 0);
+    const kod = await rpc<string>("arac_yol_yardim", {
+      p_kisi: formMetin(f, "kisi"), p_telefon: formMetin(f, "telefon"), p_konum: formMetin(f, "konum"), p_motor: formMetin(f, "motor"),
+      p_sorun: formMetin(f, "sorun"), p_yapilan: formMetin(f, "yapilan"), p_tutar: tutar, p_odeme: odeme,
+      p_musteri: formMetin(f, "musteri_id") || null, p_olusturan: p.ad || p.email || (p.rol === "arac" ? "araç elemanı" : "yonetici"),
+      p_limit_onay: f.get("limit_onay") === "on",
+    });
+    return `Yol yardım ${kod} kaydedildi${odeme === "pesin" ? `: ${eur(tutar)} araç kasasına girdi` : odeme === "veresiye" ? `: ${eur(tutar)} müşterinin borcuna yazıldı` : " (ücretsiz)"}`;
+  });
+}
+
+/** Yol yardım iptali (sadece yönetici): peşin ücret kasadan geri çıkar */
+export async function yolYardimIptal(f: FormData) {
+  await rolSart("yonetici");
+  await calistir("/arac?sekme=yol", async () => {
+    await rpc("yol_yardim_iptal", { p_id: formMetin(f, "id"), p_neden: formMetin(f, "neden") });
+    return "Yol yardım kaydı iptal edildi";
+  });
+}
