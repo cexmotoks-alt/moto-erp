@@ -339,3 +339,19 @@ describe("Araç ilk yüklemesi (ilk sayım)", () => {
     expect((await b.tek(`select count(*)::int as n from stok_hareketleri where urun_id = $1`, [u])).n).toBe(0);
   }));
 });
+
+describe("Araç ilk yüklemesi: pasif ürün", () => {
+  it("pasif ürün ilk yükleme listesinde yok ve ilk sayım yapılamaz; stoğu varsa normal yüklenir", () => islemde(async (b) => {
+    const k = await kur(b);
+    const pasif = await k.urun("Pasif Buf", 5, false);
+    const pasifStoklu = await k.urun("Pasif Kask", 5, false);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 3, 1)`, [pasifStoklu]);
+    const liste = await b.olarak("yonetici", k.yonetici, `select * from arac_stok_listesi()`);
+    expect(liste.find((x) => x.urun_id === pasif)).toBeUndefined();
+    expect(liste.find((x) => x.urun_id === pasifStoklu)?.ilk).toBe(false);
+    await expect(b.olarak("yonetici", k.yonetici, `select arac_ilk_yukleme($1::jsonb)`, [JSON.stringify([{ urun_id: pasifStoklu, adet: 5, depoda: 0 }])])).rejects.toThrow(/Pasif üründe ilk sayım yapılmaz/);
+    await expect(b.olarak("yonetici", k.yonetici, ...hareket("yukleme", [{ urun_id: pasifStoklu, adet: 4 }]))).rejects.toThrow(/Depoda yeterli yok/);
+    const [{ n }] = await b.olarak("yonetici", k.yonetici, ...hareket("yukleme", [{ urun_id: pasifStoklu, adet: 3 }]));
+    expect(n).toBe(3);
+  }));
+});
