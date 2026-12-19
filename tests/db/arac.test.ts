@@ -56,7 +56,7 @@ describe("Araçtan satış ve konsinye", () => {
     expect([a.depo, a.arac]).toEqual([7, 1]);
   }));
 
-  it("fotoğrafsız (aktif olmayan) ürün araçtan satılır ve kasaya girer; normal satışta kural aynen geçerli", () => islemde(async (b) => {
+  it("fotoğrafsız (aktif olmayan) ürün araçtan satılır ve araç kasasına girer; normal satışta kural aynen geçerli", () => islemde(async (b) => {
     const k = await kur(b);
     const u = await k.urun("Fotosuz Buf", 5, false);
     await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 10, 1)`, [u]);
@@ -64,7 +64,7 @@ describe("Araçtan satış ve konsinye", () => {
     const [{ kod }] = await b.olarak("yonetici", k.yonetici, `select arac_satis($1::jsonb) as kod`, [JSON.stringify([{ urun_id: u, adet: 2, birim_fiyat: 7 }])]);
     const s = await b.tek(`select id, durum from satislar where kod = $1`, [kod]);
     expect(s.durum).toBe("onayli");
-    const kasa = await b.tek(`select tutar from kasa_hareketleri where kaynak_tablo = 'satislar' and kaynak_id = $1`, [s.id]);
+    const kasa = await b.tek(`select tutar from arac_kasa_hareketleri where kaynak_tablo = 'satislar' and kaynak_id = $1`, [s.id]);
     expect(Number(kasa.tutar)).toBe(14);
     const a = await b.tek(`select depo, arac from arac_stogu where urun_id = $1`, [u]);
     expect([a.depo, a.arac]).toEqual([8, 2]);
@@ -107,7 +107,7 @@ describe("Araç elemanı", () => {
     return id;
   };
 
-  it("araca yükler, araçtan peşin satar (kasaya girer), bayiye verir; ekran verisini görür", () => islemde(async (b) => {
+  it("araca yükler, araçtan peşin satar (araç kasasına girer), bayiye verir; ekran verisini görür", () => islemde(async (b) => {
     const k = await kur(b);
     const e = await eleman(b);
     const u = await k.urun("Buf", 5);
@@ -120,7 +120,7 @@ describe("Araç elemanı", () => {
     const [{ kod }] = await b.olarak("ortak", e, `select arac_satis($1::jsonb, 'pesin', null, '', 'Eleman') as kod`, [JSON.stringify([{ urun_id: u, adet: 2, birim_fiyat: 6 }])]);
     const s = await b.tek(`select id, durum, kanal from satislar where kod = $1`, [kod]);
     expect([s.durum, s.kanal]).toEqual(["onayli", "arac"]);
-    expect(Number((await b.tek(`select tutar from kasa_hareketleri where kaynak_id = $1`, [s.id])).tutar)).toBe(12);
+    expect(Number((await b.tek(`select tutar from arac_kasa_hareketleri where kaynak_id = $1`, [s.id])).tutar)).toBe(12);
     await b.olarak("ortak", e, `select arac_konsinye($1, $2::jsonb)`, [k.bayiMusteri, JSON.stringify([{ urun_id: u, adet: 1 }])]);
     await b.olarak("ortak", e, ...hareket("bosaltma", [{ urun_id: u, adet: 1 }]));
     const a = await b.tek(`select depo, arac from arac_stogu where urun_id = $1`, [u]);
@@ -146,5 +146,77 @@ describe("Araç elemanı", () => {
     await expect(b.olarak("bayi", k.bayi, ...hareket("yukleme", [{ urun_id: u, adet: 1 }]))).rejects.toThrow(/YETKİ YOK/);
     await expect(b.olarak("ortak", k.ortak, `select arac_satis($1::jsonb)`, [JSON.stringify([{ urun_id: u, adet: 1, birim_fiyat: 5 }])])).rejects.toThrow(/YETKİ YOK/);
     expect(await b.olarak("bayi", k.bayi, `select * from arac_stok_listesi()`)).toEqual([]);
+  }));
+});
+
+describe("Araç kasası", () => {
+  const eleman = async (b: Parameters<Parameters<typeof islemde>[0]>[0]) => {
+    const id = (await b.tek(`insert into auth.users (email) values ('eleman2@test.local') returning id`)).id as string;
+    await b.q(`update profiller set rol = 'arac' where id = $1`, [id]);
+    return id;
+  };
+  const anaKasa = async (b: Parameters<Parameters<typeof islemde>[0]>[0]) =>
+    Number((await b.tek(`select coalesce(sum(case when yon = 'giris' then tutar else -tutar end), 0) as t from kasa_hareketleri where para = 'EUR'`)).t);
+
+  it("araçtan peşin satış araç kasasına girer, ana kasa değişmez; teslimle ana kasaya geçer", () => islemde(async (b) => {
+    const k = await kur(b);
+    const e = await eleman(b);
+    const u = await k.urun("Buf", 5);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 10, 1)`, [u]);
+    await b.olarak("ortak", e, ...hareket("yukleme", [{ urun_id: u, adet: 5 }]));
+    const once = await anaKasa(b);
+    await b.olarak("ortak", e, `select arac_satis($1::jsonb)`, [JSON.stringify([{ urun_id: u, adet: 3, birim_fiyat: 10 }])]);
+    expect(await anaKasa(b)).toBe(once);
+    let [oz] = await b.olarak("ortak", e, `select * from arac_kasa_ozet()`);
+    expect([Number(oz.bakiye_eur), Number(oz.bugun_satis_eur)]).toEqual([30, 30]);
+    // eleman teslim kaydedemez, yönetici kaydeder
+    await expect(b.olarak("ortak", e, `select arac_kasa_teslim(30)`)).rejects.toThrow(/YETKİ YOK/);
+    await expect(b.olarak("yonetici", k.yonetici, `select arac_kasa_teslim(31)`)).rejects.toThrow(/Araç kasasında yeterli para yok/);
+    await b.olarak("yonetici", k.yonetici, `select arac_kasa_teslim(25, 'akşam')`);
+    expect(await anaKasa(b)).toBe(once + 25);
+    [oz] = await b.olarak("ortak", e, `select * from arac_kasa_ozet()`);
+    expect(Number(oz.bakiye_eur)).toBe(5);
+    const defter = await b.olarak("ortak", e, `select * from arac_kasa_defteri()`);
+    expect(defter.map((d) => [d.tur, Number(d.bakiye)])).toEqual([["teslim", 5], ["satis", 30]]);
+    // eleman ana kasayı ve araç kasası tablosunu doğrudan göremez
+    expect(await b.olarak("ortak", e, `select * from arac_kasa_hareketleri`)).toEqual([]);
+    expect(await b.olarak("ortak", e, `select * from kasa_hareketleri`)).toEqual([]);
+    await expect(b.olarak("ortak", e, `insert into arac_kasa_hareketleri (yon, tur, tutar) values ('giris', 'duzeltme', 100)`)).rejects.toThrow(/permission denied|row-level/);
+  }));
+
+  it("araç satışı iptal: para araç kasasındaysa oradan, teslim edildiyse ana kasadan çıkar; veresiye kasaya girmez", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Buf", 5);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 10, 1)`, [u]);
+    await b.olarak("yonetici", k.yonetici, ...hareket("yukleme", [{ urun_id: u, adet: 6 }]));
+    const [{ kod: k1 }] = await b.olarak("yonetici", k.yonetici, `select arac_satis($1::jsonb) as kod`, [JSON.stringify([{ urun_id: u, adet: 1, birim_fiyat: 10 }])]);
+    const [{ kod: k2 }] = await b.olarak("yonetici", k.yonetici, `select arac_satis($1::jsonb) as kod`, [JSON.stringify([{ urun_id: u, adet: 1, birim_fiyat: 20 }])]);
+    await b.olarak("yonetici", k.yonetici, `select arac_satis($1::jsonb, 'veresiye', $2)`, [JSON.stringify([{ urun_id: u, adet: 1, birim_fiyat: 15 }]), k.bayiMusteri]);
+    const ozet = async () => Number((await b.olarak("yonetici", k.yonetici, `select bakiye_eur from arac_kasa_ozet()`))[0].bakiye_eur);
+    expect(await ozet()).toBe(30);
+    const id1 = (await b.tek(`select id from satislar where kod = $1`, [k1])).id;
+    await b.olarak("yonetici", k.yonetici, `select satis_iptal($1, 'yanlış')`, [id1]);
+    expect(await ozet()).toBe(20);
+    await b.olarak("yonetici", k.yonetici, `select arac_kasa_teslim(20)`);
+    const once = await anaKasa(b);
+    const id2 = (await b.tek(`select id from satislar where kod = $1`, [k2])).id;
+    await b.olarak("yonetici", k.yonetici, `select satis_iptal($1, 'iade')`, [id2]);
+    expect(await ozet()).toBe(0);
+    expect(await anaKasa(b)).toBe(once - 20);
+    const borc = await b.olarak("yonetici", k.yonetici, `select * from arac_musteri_borclari() where musteri_id = $1`, [k.bayiMusteri]);
+    expect(Number(borc[0].kalan_borc_eur)).toBe(15);
+  }));
+
+  it("araç elemanı müşteri borçlarını görür, bayi görmez; araç kasası teslimi elle kasa hareketiyle girilemez", () => islemde(async (b) => {
+    const k = await kur(b);
+    const e = await eleman(b);
+    const u = await k.urun("Buf", 5);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 10, 1)`, [u]);
+    await b.olarak("yonetici", k.yonetici, `select satis_olustur($1::jsonb, 'veresiye', 'magaza', $2, 'EUR', current_date, '', '', true)`,
+      [JSON.stringify([{ urun_id: u, adet: 2, birim_fiyat: 30 }]), k.bayiMusteri]);
+    const borc = await b.olarak("ortak", e, `select * from arac_musteri_borclari()`);
+    expect(borc.map((x) => [x.ad, Number(x.kalan_borc_eur)])).toEqual([["Demo Bayi", 60]]);
+    expect(await b.olarak("bayi", k.bayi, `select * from arac_musteri_borclari()`)).toEqual([]);
+    await expect(b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'arac_teslim', 10, 'EUR', 'x')`)).rejects.toThrow(/kendi ekranından/);
   }));
 });

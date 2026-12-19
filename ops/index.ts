@@ -87,22 +87,25 @@ const komut = (ad: string, departman: string, aciklama: string, calistir: Komut[
 komut("durum", "CEO", "Günlük özet: bu ay satış/kâr, kritik stok, görselsiz ürün, bekleyen onaylar, yaklaşan ödemeler", async () => {
   const ay = bugun().slice(0, 7) + "-01";
   const yedi = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
-  const [ozet, stok, onay, odeme, kasa, bayi] = await Promise.all([
+  const [ozet, stok, onay, odeme, kasa, bayi, aracKasa] = await Promise.all([
     sorgu(db().from("aylik_ozet").select("*").eq("ay", ay).maybeSingle()),
     sorgu(db().from("stok_durumu").select("kod, ad_tr, depo, min_stok, kritik, aktif, gorsel_eksik")),
     sorgu(db().from("onay_kuyrugu").select("tur, baslik, olusturan").eq("durum", "beklemede")),
     sorgu(db().from("odemeler").select("kod, alacakli, tutar, para, vade, kosul").eq("durum", "ACIK").or(`vade.lte.${yedi},kosul.not.is.null`)),
     sorgu(db().from("kasa_bakiyeleri").select("para, bakiye")),
     sorgu(db().from("musteri_bakiyeleri").select("ad, kalan_borc_eur, limit_kullanimi")),
+    sorgu(db().rpc("arac_kasa_ozet")),
   ]);
   const kritik = stok.filter((s: { aktif: boolean; kritik: boolean }) => s.aktif && s.kritik);
   const gorselsiz = stok.filter((s: { gorsel_eksik: boolean }) => s.gorsel_eksik);
   const limit = bayi.filter((b: { limit_kullanimi: number | null }) => Number(b.limit_kullanimi ?? 0) >= 0.9);
-  const v = { ay, ozet, kasa, kritik, gorselsiz, bekleyen_onay: onay, yaklasan_odemeler: odeme, limit_yakin: limit };
+  const aracBakiye = Number(aracKasa?.[0]?.bakiye_eur ?? 0);
+  const v = { ay, ozet, kasa, arac_kasasi_eur: aracBakiye, kritik, gorselsiz, bekleyen_onay: onay, yaklasan_odemeler: odeme, limit_yakin: limit };
   cikti(v, [
     `DURUM — ${bugun()}`,
     `Bu ay: ciro ${eur(ozet?.ciro_eur ?? 0)} · kâr ${eur(ozet?.kar_eur ?? 0)} · ${ozet?.adet ?? 0} adet`,
     `Kasa: ${kasa.map((k: { para: string; bakiye: number }) => `${k.para} ${Number(k.bakiye).toFixed(2)}`).join(" · ") || "—"}`,
+    `Araç kasası (teslim edilmemiş): EUR ${aracBakiye.toFixed(2)}`,
     `Bekleyen onay: ${onay.length}${onay.length ? "\n  " + onay.map((o: { tur: string; baslik: string }) => `[${o.tur}] ${o.baslik}`).join("\n  ") : ""}`,
     `Kritik stok: ${kritik.length}${kritik.length ? "\n  " + kritik.map((k: { kod: string; ad_tr: string; depo: number; min_stok: number }) => `${k.kod} ${k.ad_tr}: depo ${k.depo} / min ${k.min_stok}`).join("\n  ") : ""}`,
     `Görseli eksik: ${gorselsiz.length}${gorselsiz.length ? "\n  " + gorselsiz.map((k: { kod: string; ad_tr: string }) => `${k.kod} ${k.ad_tr}`).join("\n  ") : ""}`,

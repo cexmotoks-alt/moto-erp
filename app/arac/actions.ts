@@ -1,6 +1,6 @@
 "use server";
 import { calistir, rpc } from "@/lib/aksiyon";
-import { formMetin } from "@/lib/bicim";
+import { eur, formMetin, formSayi } from "@/lib/bicim";
 import { rolSart } from "@/lib/oturum";
 
 /** Telefondan gelen seçim (JSON). Adet, fiyat ve araç kontrolünü veritabanı yapar. */
@@ -13,7 +13,7 @@ const adetToplam = (k: unknown) => (Array.isArray(k) ? k.reduce((a, x) => a + Nu
 export async function aracHareket(f: FormData) {
   await rolSart("yonetici", "arac");
   const tur = formMetin(f, "tur") === "bosaltma" ? "bosaltma" : "yukleme";
-  await calistir(`/arac${tur === "bosaltma" ? "?sekme=arac" : ""}`, async () => {
+  await calistir(`/arac${tur === "bosaltma" ? "?alt=arac" : ""}`, async () => {
     const n = await rpc<number>("arac_hareket", { p_tur: tur, p_kalemler: kalemOku(f), p_aciklama: formMetin(f, "aciklama") });
     return tur === "yukleme" ? `Araca ${n} adet yüklendi` : `${n} adet depoya geri kondu`;
   });
@@ -22,7 +22,7 @@ export async function aracHareket(f: FormData) {
 /** Araçtan satış (peşin / veresiye): satış onaylı yazılır, depo ve araç düşer */
 export async function aracSatis(f: FormData) {
   const p = await rolSart("yonetici", "arac");
-  await calistir("/arac?sekme=arac", async () => {
+  await calistir("/arac?alt=arac", async () => {
     const kalemler = kalemOku(f);
     const tur = formMetin(f, "tur_satis") === "veresiye" ? "veresiye" : "pesin";
     const kod = await rpc<string>("arac_satis", {
@@ -36,9 +36,19 @@ export async function aracSatis(f: FormData) {
 /** Araçtan bayiye konsinye */
 export async function aracKonsinye(f: FormData) {
   await rolSart("yonetici", "arac");
-  await calistir("/arac?sekme=arac", async () => {
+  await calistir("/arac?alt=arac", async () => {
     const kalemler = kalemOku(f);
     await rpc("arac_konsinye", { p_musteri: formMetin(f, "musteri_id"), p_kalemler: kalemler, p_limit_onay: f.get("limit_onay") === "on", p_aciklama: formMetin(f, "notlar") });
     return `${adetToplam(kalemler)} adet bayiye konsinye verildi`;
+  });
+}
+
+/** Araç kasasından ana kasaya teslim: yönetici "teslim aldım" der */
+export async function aracKasaTeslim(f: FormData) {
+  await rolSart("yonetici");
+  await calistir("/arac?sekme=kasa", async () => {
+    const tutar = formSayi(f, "tutar");
+    const kalan = await rpc<number>("arac_kasa_teslim", { p_tutar: tutar, p_aciklama: formMetin(f, "aciklama") });
+    return `${eur(tutar)} ana kasaya geçti. Araç kasasında kalan: ${eur(kalan)}`;
   });
 }

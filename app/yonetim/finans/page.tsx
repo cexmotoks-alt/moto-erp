@@ -12,14 +12,16 @@ export default async function Finans({ searchParams }: { searchParams: Promise<{
   const p = (await profilAl())!;
   const yonetici = p.rol === "yonetici";
   const db = await supabase();
-  const [{ data: kasa }, { data: hareket, error: hareketHata }, { data: kurlar }, { data: ozet }, { data: urunKar }, odemeler] = await Promise.all([
+  const [{ data: kasa }, { data: hareket, error: hareketHata }, { data: kurlar }, { data: ozet }, { data: urunKar }, odemeler, { data: aracKasa }] = await Promise.all([
     db.from("kasa_bakiyeleri").select("*"),
     db.from("kasa_defteri").select("*").order("tarih", { ascending: false }).order("olusturma", { ascending: false }).limit(60),
     db.from("kurlar").select("*").order("tarih", { ascending: false }).limit(10),
     db.from("aylik_ozet").select("*").order("ay", { ascending: false }).limit(12),
     db.from("aylik_karlilik").select("*").order("kar_eur", { ascending: false }),
     yonetici ? db.from("odemeler").select("*").eq("durum", "ACIK").order("vade", { nullsFirst: false }) : Promise.resolve({ data: [] as never[] }),
+    db.rpc("arac_kasa_ozet"),
   ]);
+  const aracBakiye = Number((aracKasa as { bakiye_eur: number }[] | null)?.[0]?.bakiye_eur ?? 0);
   const ay = ara.ay ?? ozet?.[0]?.ay;
   const ayUrun = (urunKar ?? []).filter((u) => u.ay === ay);
 
@@ -32,6 +34,7 @@ export default async function Finans({ searchParams }: { searchParams: Promise<{
           const b = Number((kasa ?? []).find((k) => k.para === pb)?.bakiye ?? 0);
           return <Istatistik key={pb} etiket={`Kasa ${pb}`} deger={para(b, pb)} ton={b < 0 ? "hata" : undefined} />;
         })}
+        <a href="/arac?sekme=kasa"><Istatistik etiket="Araç kasası EUR" deger={para(aracBakiye, "EUR")} alt="ana kasaya teslim edilmemiş" ton={aracBakiye > 0 ? "uyari" : undefined} /></a>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
