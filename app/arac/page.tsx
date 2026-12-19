@@ -5,7 +5,7 @@ import { rolSart } from "@/lib/oturum";
 import { supabase } from "@/lib/supabase/sunucu";
 import { AracListe, type AracFiyatlar, type AracMusteri, type AracUrun } from "./arac-liste";
 import { AracBorclar, AracKasasi, type AracBorc, type AracKasaOzet, type AracKasaSatir } from "./kasa-borc";
-import { aracHareket, aracKasaTeslim, aracKonsinye, aracSatis } from "./actions";
+import { aracHareket, aracKasaTeslim, aracKonsinye, aracSatis, aracTahsilat } from "./actions";
 
 type Bolum = "stok" | "kasa" | "borc";
 
@@ -23,7 +23,7 @@ export default async function Arac({ searchParams }: { searchParams: Promise<{ o
     bolum === "kasa" ? db.rpc("arac_kasa_defteri", { p_adet: 30 }) : Promise.resolve({ data: [] }),
     bolum === "borc" ? db.rpc("arac_musteri_borclari") : Promise.resolve({ data: [] }),
   ]);
-  const ozet = ((oz ?? [])[0] ?? { bakiye_eur: 0, bugun_satis_eur: 0, son_teslim: null }) as AracKasaOzet;
+  const ozet = ((oz ?? [])[0] ?? { bakiye_eur: 0, bugun_satis_eur: 0, bugun_tahsilat_eur: 0, son_teslim: null }) as AracKasaOzet;
   const urunler = (data ?? []) as AracUrun[];
   const fiyatlar: AracFiyatlar = {};
   for (const f of (fy ?? []) as { musteri_id: string | null; urun_id: string; fiyat_eur: number | null }[]) {
@@ -34,7 +34,7 @@ export default async function Arac({ searchParams }: { searchParams: Promise<{ o
   );
   return (
     <>
-      <Baslik baslik="Araç" alt={`Araç kasasında ${eur(ozet.bakiye_eur)}. Araçtan peşin satışın parası araç kasasına girer; ana kasaya teslimle geçer.`} />
+      <Baslik baslik="Araç" alt={`Araç kasasında ${eur(ozet.bakiye_eur)}. Araçtan peşin satış ve tahsilat araç kasasına girer; ana kasaya teslimle geçer.`} />
       <Bildirim ara={ara} />
       <nav className="grid grid-cols-3 gap-2" role="tablist" aria-label="Araç bölümleri">
         {sekme("stok", "Stok ve satış", "/arac")}
@@ -48,7 +48,7 @@ export default async function Arac({ searchParams }: { searchParams: Promise<{ o
           ilkSekme={ara.alt === "arac" ? "arac" : "yukle"} />
       )}
       {bolum === "kasa" && <AracKasasi ozet={ozet} defter={(df ?? []) as AracKasaSatir[]} teslim={p.rol === "yonetici" ? aracKasaTeslim : undefined} />}
-      {bolum === "borc" && <AracBorclar borclar={(br ?? []) as AracBorc[]} />}
+      {bolum === "borc" && <AracBorclar borclar={(br ?? []) as AracBorc[]} tahsilat={p.rol === "yonetici" || p.rol === "arac" ? aracTahsilat : undefined} />}
     </>
   );
 }

@@ -1,11 +1,11 @@
 import { Alan, Bos, Istatistik, Kart, Rozet } from "@/components/ui";
 import { eur } from "@/lib/bicim";
 
-export interface AracKasaOzet { bakiye_eur: number; bugun_satis_eur: number; son_teslim: string | null }
+export interface AracKasaOzet { bakiye_eur: number; bugun_satis_eur: number; bugun_tahsilat_eur: number; son_teslim: string | null }
 export interface AracKasaSatir { id: number; tarih: string; yon: "giris" | "cikis"; tur: string; tutar: number; aciklama: string; bakiye: number }
 export interface AracBorc { musteri_id: string; ad: string; tip: string; kalan_borc_eur: number; konsinye_adet: number; konsinye_deger_eur: number }
 
-const TUR: Record<string, string> = { satis: "Satış", teslim: "Ana kasaya teslim", iptal: "İptal", duzeltme: "Düzeltme" };
+const TUR: Record<string, string> = { satis: "Satış", tahsilat: "Tahsilat", teslim: "Ana kasaya teslim", iptal: "İptal", duzeltme: "Düzeltme" };
 const zaman = (v: string | null) => v ? new Date(v).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
 
 /** Araç kasası: bakiye, bugünkü satış, son hareketler; yöneticide "teslim aldım" formu */
@@ -15,7 +15,7 @@ export function AracKasasi({ ozet, defter, teslim }: { ozet: AracKasaOzet; defte
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3">
         <Istatistik etiket="Araç kasasında" deger={eur(bakiye)} alt="ana kasaya teslim edilecek" ton={bakiye > 0 ? "uyari" : undefined} />
-        <Istatistik etiket="Bugünkü peşin satış" deger={eur(ozet.bugun_satis_eur)} alt={`Son teslim: ${zaman(ozet.son_teslim)}`} />
+        <Istatistik etiket="Bugün: satış + tahsilat" deger={eur(Number(ozet.bugun_satis_eur) + Number(ozet.bugun_tahsilat_eur))} alt={`Satış ${eur(ozet.bugun_satis_eur)} · tahsilat ${eur(ozet.bugun_tahsilat_eur)} · son teslim ${zaman(ozet.son_teslim)}`} />
       </div>
       {teslim && bakiye > 0 && (
         <Kart baslik="Ana kasaya teslim aldım">
@@ -51,19 +51,32 @@ export function AracKasasi({ ozet, defter, teslim }: { ozet: AracKasaOzet; defte
 }
 
 /** Müşteri borçları: açık veresiye borcu ve bayideki konsinye mal */
-export function AracBorclar({ borclar }: { borclar: AracBorc[] }) {
+export function AracBorclar({ borclar, tahsilat }: { borclar: AracBorc[]; tahsilat?: (f: FormData) => Promise<void> }) {
   const toplam = borclar.reduce((a, b) => a + Number(b.kalan_borc_eur), 0);
   return (
     <Kart baslik="Müşteri borçları" sag={<span className="font-semibold">{eur(toplam)}</span>}>
       {borclar.length === 0 ? <Bos>Açık borç yok.</Bos> : (
         <ul className="flex flex-col divide-y divide-[var(--cizgi)]">
           {borclar.map((b) => (
-            <li key={b.musteri_id} className="flex items-center justify-between gap-3 py-2">
+            <li key={b.musteri_id} className="flex flex-wrap items-center justify-between gap-3 py-2">
               <div className="min-w-0">
                 <div className="font-medium">{b.ad} {b.tip === "bayi" && <Rozet>Bayi</Rozet>}</div>
                 {b.konsinye_adet > 0 && <div className="alt-metin">Konsinyede {b.konsinye_adet} adet · {eur(b.konsinye_deger_eur)}</div>}
               </div>
               <div className="text-right font-semibold" style={{ color: Number(b.kalan_borc_eur) > 0 ? "var(--hata)" : undefined }}>{eur(b.kalan_borc_eur)}</div>
+              {tahsilat && Number(b.kalan_borc_eur) > 0 && (
+                <details className="w-full">
+                  <summary className="btn btn-ikincil w-full cursor-pointer py-2">Tahsil et</summary>
+                  <form action={tahsilat} className="mt-2 flex flex-col gap-2">
+                    <input type="hidden" name="musteri_id" value={b.musteri_id} />
+                    <Alan etiket={`Alınan tutar (€) · borç ${eur(b.kalan_borc_eur)}`}>
+                      <input name="tutar" inputMode="decimal" className="girdi py-3 text-base" defaultValue={Number(b.kalan_borc_eur).toFixed(2)} required />
+                    </Alan>
+                    <input name="aciklama" className="girdi py-3 text-base" placeholder="Not (isteğe bağlı)" />
+                    <button className="btn w-full py-3 text-base">Tahsil ettim, araç kasasına yaz</button>
+                  </form>
+                </details>
+              )}
             </li>
           ))}
         </ul>

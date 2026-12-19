@@ -52,3 +52,13 @@ export async function aracKasaTeslim(f: FormData) {
     return `${eur(tutar)} ana kasaya geçti. Araç kasasında kalan: ${eur(kalan)}`;
   });
 }
+
+/** Araçtan tahsilat: müşterinin borcundan düşer, para araç kasasına girer */
+export async function aracTahsilat(f: FormData) {
+  await rolSart("yonetici", "arac");
+  await calistir("/arac?sekme=borc", async () => {
+    const tutar = formSayi(f, "tutar");
+    const kalan = await rpc<number>("arac_tahsilat", { p_musteri: formMetin(f, "musteri_id"), p_tutar: tutar, p_aciklama: formMetin(f, "aciklama") });
+    return `${eur(tutar)} tahsil edildi, araç kasasına girdi. Kalan borç: ${eur(kalan)}`;
+  });
+}

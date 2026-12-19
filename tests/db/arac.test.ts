@@ -220,3 +220,29 @@ describe("Araç kasası", () => {
     await expect(b.olarak("yonetici", k.yonetici, `select kasa_hareketi_ekle('giris', 'arac_teslim', 10, 'EUR', 'x')`)).rejects.toThrow(/kendi ekranından/);
   }));
 });
+
+describe("Araçtan tahsilat", () => {
+  it("eleman borç tahsil eder: borç düşer, para araç kasasına girer, ana kasa değişmez; borçtan fazla alınamaz", () => islemde(async (b) => {
+    const k = await kur(b);
+    const e = (await b.tek(`insert into auth.users (email) values ('eleman3@test.local') returning id`)).id as string;
+    await b.q(`update profiller set rol = 'arac' where id = $1`, [e]);
+    const u = await k.urun("Buf", 5);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 10, 1)`, [u]);
+    await b.olarak("yonetici", k.yonetici, `select satis_olustur($1::jsonb, 'veresiye', 'magaza', $2, 'EUR', current_date, '', '', true)`,
+      [JSON.stringify([{ urun_id: u, adet: 2, birim_fiyat: 30 }]), k.bayiMusteri]);
+    const ana = async () => Number((await b.tek(`select coalesce(sum(case when yon = 'giris' then tutar else -tutar end), 0) as t from kasa_hareketleri`)).t);
+    const once = await ana();
+    await expect(b.olarak("ortak", e, `select arac_tahsilat($1, 61)`, [k.bayiMusteri])).rejects.toThrow(/borçtan fazla/);
+    const [{ kalan }] = await b.olarak("ortak", e, `select arac_tahsilat($1, 40, 'nakit') as kalan`, [k.bayiMusteri]);
+    expect(Number(kalan)).toBe(20);
+    expect(await ana()).toBe(once);
+    const [oz] = await b.olarak("ortak", e, `select * from arac_kasa_ozet()`);
+    expect([Number(oz.bakiye_eur), Number(oz.bugun_tahsilat_eur)]).toEqual([40, 40]);
+    const borc = await b.olarak("ortak", e, `select kalan_borc_eur from arac_musteri_borclari() where musteri_id = $1`, [k.bayiMusteri]);
+    expect(Number(borc[0].kalan_borc_eur)).toBe(20);
+    await expect(b.olarak("bayi", k.bayi, `select arac_tahsilat($1, 1)`, [k.bayiMusteri])).rejects.toThrow(/YETKİ YOK/);
+    await expect(b.olarak("ortak", k.ortak, `select arac_tahsilat($1, 1)`, [k.bayiMusteri])).rejects.toThrow(/YETKİ YOK/);
+    await b.olarak("yonetici", k.yonetici, `select arac_kasa_teslim(40)`);
+    expect(await ana()).toBe(once + 40);
+  }));
+});
