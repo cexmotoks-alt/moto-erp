@@ -396,3 +396,75 @@ describe("Araç ekranından sayım", () => {
     expect(n).toBe(1);
   }));
 });
+
+describe("Yol yardım", () => {
+  const yy = (tutar: number, odeme: string, musteri: string | null = null, onay = false) =>
+    [`select arac_yol_yardim('Kurye Arben', '044111222', 'Prishtinë', 'PCX', 'lastik patladı', 'iç lastik değişti', $1, $2, $3, 'test', $4) as kod`,
+      [tutar, odeme, musteri, onay]] as [string, unknown[]];
+
+  it("peşin: araç kasasına girer, ana kasa değişmez; teslimle ana kasaya geçer", () => islemde(async (b) => {
+    const k = await kur(b);
+    const e = (await b.tek(`insert into auth.users (email) values ('yy1@test.local') returning id`)).id as string;
+    await b.q(`update profiller set rol = 'arac' where id = $1`, [e]);
+    const ana = async () => Number((await b.tek(`select coalesce(sum(case when yon = 'giris' then tutar else -tutar end), 0) as t from kasa_hareketleri`)).t);
+    const once = await ana();
+    const [{ kod }] = await b.olarak("ortak", e, ...yy(15, "pesin"));
+    expect(kod).toMatch(/^YY-\d{4}$/);
+    const [oz] = await b.olarak("ortak", e, `select * from arac_kasa_ozet()`);
+    expect(Number(oz.bakiye_eur)).toBe(15);
+    expect(await ana()).toBe(once);
+    const l = await b.olarak("ortak", e, `select * from arac_yol_yardim_listesi()`);
+    expect([l.length, l[0].kisi, Number(l[0].tutar_eur), l[0].odeme]).toEqual([1, "Kurye Arben", 15, "pesin"]);
+    await b.olarak("yonetici", k.yonetici, `select arac_kasa_teslim(15)`);
+    expect(await ana()).toBe(once + 15);
+  }));
+
+  it("veresiye: kayıtlı müşterinin borcuna yazılır, limit kontrolü var; araçtan tahsil edilir", () => islemde(async (b) => {
+    const k = await kur(b);
+    const e = (await b.tek(`insert into auth.users (email) values ('yy2@test.local') returning id`)).id as string;
+    await b.q(`update profiller set rol = 'arac' where id = $1`, [e]);
+    await expect(b.olarak("ortak", e, ...yy(20, "veresiye"))).rejects.toThrow(/kayıtlı müşteri/);
+    await b.olarak("ortak", e, ...yy(20, "veresiye", k.bayiMusteri));
+    const borc = async () => Number((await b.tek(`select kalan_borc_eur from musteri_bakiyeleri where musteri_id = $1`, [k.bayiMusteri])).kalan_borc_eur);
+    expect(await borc()).toBe(20);
+    const [oz] = await b.olarak("ortak", e, `select * from arac_kasa_ozet()`);
+    expect(Number(oz.bakiye_eur)).toBe(0);
+    // limit 500 €: eleman geçemez, yönetici geçer
+    await expect(b.olarak("ortak", e, ...yy(600, "veresiye", k.bayiMusteri, true))).rejects.toThrow(/LİMİT AŞIMI/);
+    await b.olarak("yonetici", k.yonetici, ...yy(600, "veresiye", k.bayiMusteri, true));
+    expect(await borc()).toBe(620);
+    await b.olarak("ortak", e, `select arac_tahsilat($1, 20)`, [k.bayiMusteri]);
+    expect(await borc()).toBe(600);
+  }));
+
+  it("ücretsiz sadece kayıt; ücret/sorun zorunlu; yetkisiz yazamaz, kayıt silinmez", () => islemde(async (b) => {
+    const k = await kur(b);
+    await b.olarak("yonetici", k.yonetici, ...yy(50, "ucretsiz"));
+    expect(Number((await b.tek(`select tutar_eur from yol_yardimlari`)).tutar_eur)).toBe(0);
+    await expect(b.olarak("yonetici", k.yonetici, ...yy(0, "pesin"))).rejects.toThrow(/Ücreti yazın/);
+    await expect(b.olarak("yonetici", k.yonetici, `select arac_yol_yardim('', '', '', '', '', '', 5, 'pesin')`)).rejects.toThrow(/Sorunu veya yapılan/);
+    await expect(b.olarak("ortak", k.ortak, ...yy(5, "pesin"))).rejects.toThrow(/YETKİ YOK/);
+    await expect(b.olarak("bayi", k.bayi, ...yy(5, "pesin"))).rejects.toThrow(/YETKİ YOK/);
+    await expect(b.olarak("ortak", k.ortak, `insert into yol_yardimlari (odeme) values ('ucretsiz')`)).rejects.toThrow();
+    expect(await b.olarak("bayi", k.bayi, `select * from arac_yol_yardim_listesi()`)).toEqual([]);
+    await expect(b.q(`delete from yol_yardimlari`)).rejects.toThrow(/SİLME YASAK/);
+  }));
+
+  it("iptal: sadece yönetici; peşin ücret araç kasasından, teslim edildiyse ana kasadan çıkar; veresiye borçtan düşer", () => islemde(async (b) => {
+    const k = await kur(b);
+    const e = (await b.tek(`insert into auth.users (email) values ('yy3@test.local') returning id`)).id as string;
+    await b.q(`update profiller set rol = 'arac' where id = $1`, [e]);
+    await b.olarak("ortak", e, ...yy(10, "pesin"));
+    await b.olarak("ortak", e, ...yy(30, "veresiye", k.bayiMusteri));
+    const id = async (o: string) => (await b.tek(`select id from yol_yardimlari where odeme = $1`, [o])).id;
+    await expect(b.olarak("ortak", e, `select yol_yardim_iptal($1, 'yanlış')`, [await id("pesin")])).rejects.toThrow(/YETKİ YOK/);
+    await b.olarak("yonetici", k.yonetici, `select arac_kasa_teslim(10)`);
+    const ana = async () => Number((await b.tek(`select coalesce(sum(case when yon = 'giris' then tutar else -tutar end), 0) as t from kasa_hareketleri`)).t);
+    const once = await ana();
+    await b.olarak("yonetici", k.yonetici, `select yol_yardim_iptal($1, 'yanlış')`, [await id("pesin")]);
+    expect(await ana()).toBe(once - 10);
+    await b.olarak("yonetici", k.yonetici, `select yol_yardim_iptal($1, 'yanlış')`, [await id("veresiye")]);
+    expect(Number((await b.tek(`select kalan_borc_eur from musteri_bakiyeleri where musteri_id = $1`, [k.bayiMusteri])).kalan_borc_eur)).toBe(0);
+    await expect(b.olarak("yonetici", k.yonetici, `select yol_yardim_iptal($1, 'x')`, [await id("pesin")])).rejects.toThrow(/zaten iptal/);
+  }));
+});
