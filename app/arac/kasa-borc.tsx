@@ -107,3 +107,38 @@ export function AracBorclar({ borclar, tahsilat }: { borclar: AracBorc[]; tahsil
     </Kart>
   );
 }
+
+export interface AracKonsFiyat { urun_id: string; kod: string; ad_tr: string; fiyat_eur: number | null; bayide: number; aracta: number; depoda: number }
+
+/** Seçilen bayinin konsinye fiyatları: bayideki mal üstte, sonra depodaki diğer ürünler */
+export function KonsinyeFiyatlari({ bayiler, bayi, satirlar }: { bayiler: { id: string; ad: string }[]; bayi: string; satirlar: AracKonsFiyat[] }) {
+  const bayide = satirlar.filter((r) => r.bayide > 0);
+  const toplam = bayide.reduce((a, r) => a + r.bayide * Number(r.fiyat_eur ?? 0), 0);
+  return (
+    <div className="flex flex-col gap-4">
+      <form method="get" className="flex gap-2">
+        <input type="hidden" name="sekme" value="kons" />
+        <select name="bayi" className="girdi flex-1 py-3 text-base" defaultValue={bayi} required aria-label="Bayi">
+          <option value="">— bayi seçin —</option>
+          {bayiler.map((b) => <option key={b.id} value={b.id}>{b.ad}</option>)}
+        </select>
+        <button className="btn py-3">Göster</button>
+      </form>
+      {!bayi ? <Bos>Konsinye fiyatlarını görmek için bayi seçin.</Bos> : satirlar.length === 0 ? <Bos>Bu bayi için ürün yok.</Bos> : (
+        <Kart baslik="Konsinye fiyatları" sag={bayide.length > 0 ? <span className="alt-metin">Bayide: {eur(toplam)}</span> : undefined}>
+          <ul className="flex flex-col divide-y divide-[var(--cizgi)]">
+            {satirlar.map((r) => (
+              <li key={r.urun_id} className="flex items-center justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <div className="font-medium leading-tight">{r.ad_tr}</div>
+                  <div className="alt-metin">{r.kod}{r.bayide > 0 ? ` · bayide ${r.bayide} adet` : ""}{r.aracta > 0 ? ` · araçta ${r.aracta}` : ""}</div>
+                </div>
+                <div className="text-right font-semibold">{r.fiyat_eur === null ? "fiyat yok" : eur(r.fiyat_eur)}</div>
+              </li>
+            ))}
+          </ul>
+        </Kart>
+      )}
+    </div>
+  );
+}

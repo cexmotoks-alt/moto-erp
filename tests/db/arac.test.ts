@@ -264,3 +264,21 @@ describe("Araçtan yeni müşteri", () => {
     await expect(b.olarak("ortak", k.ortak, `select arac_musteri_ekle('Başka', 'perakende')`)).rejects.toThrow(/YETKİ YOK/);
   }));
 });
+
+describe("Araçta konsinye fiyatları", () => {
+  it("eleman seçtiği bayinin konsinye fiyatlarını ve bayideki adedi görür; bayi göremez", () => islemde(async (b) => {
+    const k = await kur(b);
+    const e = (await b.tek(`insert into auth.users (email) values ('eleman5@test.local') returning id`)).id as string;
+    await b.q(`update profiller set rol = 'arac' where id = $1`, [e]);
+    const u = await k.urun("Kask", 85);
+    const u2 = await k.urun("Eldiven", 20);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 5, 40)`, [u]);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 3, 8)`, [u2]);
+    await b.olarak("yonetici", k.yonetici, `insert into bayi_urun_fiyatlari (musteri_id, urun_id, fiyat_eur) values ($1, $2, 80)`, [k.bayiMusteri, u]);
+    await b.olarak("yonetici", k.yonetici, `select konsinye_gonder($1, $2::jsonb)`, [k.bayiMusteri, JSON.stringify([{ urun_id: u, adet: 2 }])]);
+    const r = await b.olarak("ortak", e, `select * from arac_konsinye_fiyatlari($1)`, [k.bayiMusteri]);
+    expect(r.map((x) => [x.ad_tr, Number(x.fiyat_eur), x.bayide])).toEqual([["Kask", 80, 2], ["Eldiven", 16, 0]]);
+    expect(Object.keys(r[0])).not.toContain("maliyet");
+    expect(await b.olarak("bayi", k.bayi, `select * from arac_konsinye_fiyatlari($1)`, [k.bayiMusteri])).toEqual([]);
+  }));
+});
