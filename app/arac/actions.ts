@@ -14,7 +14,14 @@ export async function aracHareket(f: FormData) {
   await rolSart("yonetici", "arac");
   const tur = formMetin(f, "tur") === "bosaltma" ? "bosaltma" : "yukleme";
   await calistir(`/arac${tur === "bosaltma" ? "?alt=arac" : ""}`, async () => {
-    const n = await rpc<number>("arac_hareket", { p_tur: tur, p_kalemler: kalemOku(f), p_aciklama: formMetin(f, "aciklama") });
+    const kalemler = kalemOku(f);
+    // İlk yükleme (depoda kalan adet girildi): depo stoğu sayıma göre güncellenir
+    const ilk = tur === "yukleme" && Array.isArray(kalemler) && kalemler.some((k) => k && typeof k === "object" && "depoda" in k);
+    if (ilk) {
+      const n = await rpc<number>("arac_ilk_yukleme", { p_kalemler: kalemler, p_aciklama: formMetin(f, "aciklama") });
+      return `Araca ${n} adet yüklendi. İlk yüklemedeki ürünlerin depo stoğu sayıma göre güncellendi.`;
+    }
+    const n = await rpc<number>("arac_hareket", { p_tur: tur, p_kalemler: kalemler, p_aciklama: formMetin(f, "aciklama") });
     return tur === "yukleme" ? `Araca ${n} adet yüklendi` : `${n} adet depoya geri kondu`;
   });
 }

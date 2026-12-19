@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { eur } from "@/lib/bicim";
 
-export interface AracUrun { urun_id: string; kod: string; ad_tr: string; aktif: boolean; depo: number; arac: number; depoda_kalan: number }
+export interface AracUrun { urun_id: string; kod: string; ad_tr: string; aktif: boolean; depo: number; arac: number; depoda_kalan: number; ilk: boolean }
 export interface AracMusteri { id: string; ad: string; tip: "bayi" | "perakende" }
 /** anahtar: `${musteri_id ?? ""}|${urun_id}` → önerilen birim fiyat (€). Boş müşteri = liste fiyatı. */
 export type AracFiyatlar = Record<string, number | null>;
@@ -28,12 +28,15 @@ export function AracListe({ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir
   const [ara, setAra] = useState("");
   const [secim, setSecim] = useState<Record<string, number>>({});
   const [islem, setIslem] = useState<Islem | null>(null);
+  // İlk yükleme (ürün araca hiç yüklenmedi): depoda kalan adet de sayılıp girilir
+  const [depoda, setDepoda] = useState<Record<string, string>>({});
 
-  // Yükle sekmesinde sınır: depoda kalan (araçta olmayan); araç sekmesinde: araçtaki adet
-  const sinir = (u: AracUrun) => (sekme === "yukle" ? u.depoda_kalan : u.arac);
+  // Yükle sekmesinde sınır: depoda kalan (araçta olmayan); ilk yüklemede sınır yok (sayım); araç sekmesinde: araçtaki adet
+  const ilkMi = (u: AracUrun) => sekme === "yukle" && u.ilk;
+  const sinir = (u: AracUrun) => (sekme === "yukle" ? (u.ilk ? 10000 : u.depoda_kalan) : u.arac);
   const liste = useMemo(() => {
     const q = kucuk(ara.trim());
-    return urunler.filter((u) => (sekme === "yukle" ? u.depo > 0 : u.arac > 0) && (!q || kucuk(`${u.ad_tr} ${u.kod}`).includes(q)));
+    return urunler.filter((u) => (sekme === "yukle" ? u.depo > 0 || u.ilk : u.arac > 0) && (!q || kucuk(`${u.ad_tr} ${u.kod}`).includes(q)));
   }, [urunler, sekme, ara]);
 
   const ayarla = (u: AracUrun, n: number) => setSecim((s) => {
@@ -42,9 +45,16 @@ export function AracListe({ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir
     if (v > 0) yeni[u.urun_id] = v; else delete yeni[u.urun_id];
     return yeni;
   });
-  const sekmeDegis = (s: Sekme) => { setSekme(s); setSecim({}); setIslem(null); };
+  const sekmeDegis = (s: Sekme) => { setSekme(s); setSecim({}); setDepoda({}); setIslem(null); };
 
   const kalemler = Object.entries(secim).map(([urun_id, adet]) => ({ urun_id, adet }));
+  // Yükleme gönderimi: ilk ürünlerde "depoda" da gider; sadece depoda kalanı girilen ilk ürün de sayılır
+  const ilkIdler = new Set(urunler.filter((u) => u.ilk).map((u) => u.urun_id));
+  const yuklemeKalemler = [
+    ...kalemler.map((k) => (ilkIdler.has(k.urun_id) ? { ...k, depoda: depoda[k.urun_id] === undefined || depoda[k.urun_id] === "" ? null : Number(depoda[k.urun_id]) } : k)),
+    ...Object.entries(depoda).filter(([id, v]) => v !== "" && !secim[id] && ilkIdler.has(id)).map(([urun_id, v]) => ({ urun_id, adet: 0, depoda: Number(v) })),
+  ];
+  const depodaEksik = yuklemeKalemler.some((k) => "depoda" in k && k.depoda === null);
   const toplam = kalemler.reduce((a, k) => a + k.adet, 0);
   const aractaToplam = urunler.reduce((a, u) => a + u.arac, 0);
   const urunAd = new Map(urunler.map((u) => [u.urun_id, u.ad_tr]));
@@ -55,6 +65,7 @@ export function AracListe({ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir
         <button type="button" role="tab" aria-selected={sekme === "yukle"} className={`btn py-3 ${sekme === "yukle" ? "" : "btn-ikincil"}`} onClick={() => sekmeDegis("yukle")}>Araca yükle</button>
         <button type="button" role="tab" aria-selected={sekme === "arac"} className={`btn py-3 ${sekme === "arac" ? "" : "btn-ikincil"}`} onClick={() => sekmeDegis("arac")}>Araçta ({aractaToplam})</button>
       </div>
+      {sekme === "yukle" && urunler.some((u) => u.ilk) && <p className="alt-metin"><b>İlk yükleme</b> yazan üründe sistemdeki depo adedinden fazlasını koyabilirsiniz. Depoda kalan adedi de sayıp yazın; depo stoğu buna göre güncellenir (araçtaki + depoda kalan). Bu bir kez yapılır.</p>}
       {sekme === "arac" && <p className="alt-metin">Araçtaki ürünleri seç, sonra alttan <b>Sat</b>, <b>Bayiye ver</b> ya da <b>Depoya koy</b>.</p>}
       <input type="search" className="girdi py-3 text-base" placeholder="Ürün ara (ad veya kod)" value={ara} onChange={(e) => setAra(e.target.value)} aria-label="Ürün ara" />
 
@@ -70,7 +81,15 @@ export function AracListe({ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir
                 <div className="alt-metin mt-0.5">
                   <span className="font-mono">{u.kod}</span> · Depo {u.depo} · Araçta <b>{u.arac}</b>
                   {u.arac > u.depo && <span className="rozet rozet-uyari ml-1">araç &gt; depo</span>}
+                  {ilkMi(u) && <span className="rozet ml-1">ilk yükleme</span>}
                 </div>
+                {ilkMi(u) && yazabilir && (
+                  <label className="alt-metin mt-1 flex items-center gap-2">
+                    Depoda kalan
+                    <input className="girdi h-10 w-16 text-center text-base" inputMode="numeric" aria-label={`${u.ad_tr} depoda kalan`} placeholder="?"
+                      value={depoda[u.urun_id] ?? ""} onChange={(e) => setDepoda((s) => ({ ...s, [u.urun_id]: e.target.value.replace(/[^0-9]/g, "").slice(0, 6) }))} />
+                  </label>
+                )}
               </div>
               {yazabilir && (max > 0 ? (
                 <div className="flex shrink-0 items-center gap-1">
@@ -88,10 +107,12 @@ export function AracListe({ urunler, musteriler, fiyatlar, aksiyonlar, yazabilir
       {yazabilir && sekme === "yukle" && (
         <form action={aksiyonlar.hareket} className="alt-cubuk">
           <input type="hidden" name="tur" value="yukleme" />
-          <input type="hidden" name="kalemler" value={JSON.stringify(kalemler)} />
+          <input type="hidden" name="kalemler" value={JSON.stringify(yuklemeKalemler)} />
           <div className="mx-auto flex max-w-xl flex-col gap-2">
-            <div className="alt-metin text-center">{kalemler.length === 0 ? "Ürün seçin" : `${kalemler.length} ürün · ${toplam} adet seçildi`}</div>
-            <Gonder metin={`Araca yükle${toplam ? ` (${toplam})` : ""}`} pasif={toplam === 0} />
+            {depodaEksik
+              ? <div className="bildirim bildirim-hata text-center">İlk yüklemede depoda kalan adedi de yazın (hiç yoksa 0).</div>
+              : <div className="alt-metin text-center">{yuklemeKalemler.length === 0 ? "Ürün seçin" : `${yuklemeKalemler.length} ürün · ${toplam} adet seçildi`}</div>}
+            <Gonder metin={`Araca yükle${toplam ? ` (${toplam})` : ""}`} pasif={yuklemeKalemler.length === 0 || depodaEksik} />
           </div>
         </form>
       )}

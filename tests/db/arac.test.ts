@@ -282,3 +282,60 @@ describe("Araçta konsinye fiyatları", () => {
     expect(await b.olarak("bayi", k.bayi, `select * from arac_konsinye_fiyatlari($1)`, [k.bayiMusteri])).toEqual([]);
   }));
 });
+
+describe("Araç ilk yüklemesi (ilk sayım)", () => {
+  const eleman = async (b: Parameters<Parameters<typeof islemde>[0]>[0]) => {
+    const id = (await b.tek(`insert into auth.users (email) values ('eleman3@test.local') returning id`)).id as string;
+    await b.q(`update profiller set rol = 'arac' where id = $1`, [id]);
+    return id;
+  };
+  const ilk = (kalemler: unknown) => [`select arac_ilk_yukleme($1::jsonb, 'test') as n`, [JSON.stringify(kalemler)]] as [string, unknown[]];
+
+  it("eleman ilk seferde depodakinden fazla koyar; depoda kalanı girer; depo = araç + depoda kalan", () => islemde(async (b) => {
+    const k = await kur(b);
+    const e = await eleman(b);
+    const u = await k.urun("Buf", 5);
+    const bos = await k.urun("Eldiven", 5); // sistemde hiç stok yok
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 3, 1)`, [u]);
+    let liste = await b.olarak("ortak", e, `select * from arac_stok_listesi()`);
+    expect(liste.map((x) => [x.ad_tr, x.ilk])).toEqual([["Buf", true], ["Eldiven", true]]);
+    const [{ n }] = await b.olarak("ortak", e, ...ilk([{ urun_id: u, adet: 6, depoda: 4 }, { urun_id: bos, adet: 2, depoda: 0 }]));
+    expect(n).toBe(8);
+    let a = await b.tek(`select depo, arac, depoda_kalan from arac_stogu where urun_id = $1`, [u]);
+    expect([a.depo, a.arac, a.depoda_kalan]).toEqual([10, 6, 4]);
+    a = await b.tek(`select depo, arac from arac_stogu where urun_id = $1`, [bos]);
+    expect([a.depo, a.arac]).toEqual([2, 2]);
+    const s = await b.tek(`select depo_degisim, aciklama from stok_hareketleri where urun_id = $1 and tur = 'sayim'`, [u]);
+    expect(s.depo_degisim).toBe(7);
+    expect(s.aciklama).toMatch(/Araç ilk sayım: araçta 6, depoda 4/);
+    liste = await b.olarak("ortak", e, `select * from arac_stok_listesi() where urun_id = $1`, [u]);
+    expect(liste[0].ilk).toBe(false);
+  }));
+
+  it("sayım depoyu azaltabilir; ikinci kez ilk sayım yapılamaz, sonra normal kural geçerli", () => islemde(async (b) => {
+    const k = await kur(b);
+    const e = await eleman(b);
+    const u = await k.urun("Buf", 5);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 10, 1)`, [u]);
+    await b.olarak("ortak", e, ...ilk([{ urun_id: u, adet: 2, depoda: 3 }]));
+    const a = await b.tek(`select depo, arac from arac_stogu where urun_id = $1`, [u]);
+    expect([a.depo, a.arac]).toEqual([5, 2]);
+    await expect(b.olarak("ortak", e, ...ilk([{ urun_id: u, adet: 5, depoda: 0 }]))).rejects.toThrow(/İlk sayım bir kez yapılır/);
+    await expect(b.olarak("ortak", e, ...hareket("yukleme", [{ urun_id: u, adet: 4 }]))).rejects.toThrow(/Depoda yeterli yok/);
+    // aynı çağrıda normal kalem de olabilir (depoda yoksa normal kural)
+    await expect(b.olarak("ortak", e, ...ilk([{ urun_id: u, adet: 4 }]))).rejects.toThrow(/Depoda yeterli yok/);
+    const [{ n }] = await b.olarak("ortak", e, ...ilk([{ urun_id: u, adet: 3 }]));
+    expect(n).toBe(3);
+  }));
+
+  it("eksik/negatif adet reddedilir; ortak ve bayi yapamaz", () => islemde(async (b) => {
+    const k = await kur(b);
+    const e = await eleman(b);
+    const u = await k.urun("Buf", 5);
+    await expect(b.olarak("ortak", e, ...ilk([{ urun_id: u, adet: 2, depoda: null }]))).rejects.toThrow(/Depoda kalan adet geçersiz/);
+    await expect(b.olarak("ortak", e, ...ilk([{ urun_id: u, adet: -1, depoda: 1 }]))).rejects.toThrow(/Adet geçersiz/);
+    await expect(b.olarak("ortak", k.ortak, ...ilk([{ urun_id: u, adet: 1, depoda: 1 }]))).rejects.toThrow(/YETKİ YOK/);
+    await expect(b.olarak("bayi", k.bayi, ...ilk([{ urun_id: u, adet: 1, depoda: 1 }]))).rejects.toThrow(/YETKİ YOK/);
+    expect((await b.tek(`select count(*)::int as n from stok_hareketleri where urun_id = $1`, [u])).n).toBe(0);
+  }));
+});
