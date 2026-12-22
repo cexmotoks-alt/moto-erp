@@ -1,7 +1,7 @@
 import { Alan, Bos, Istatistik, Kart, Rozet } from "@/components/ui";
 import { eur } from "@/lib/bicim";
 
-export interface AracKasaOzet { bakiye_eur: number; bugun_satis_eur: number; bugun_tahsilat_eur: number; son_teslim: string | null }
+export interface AracKasaOzet { bakiye_eur: number; bugun_satis_eur: number; bugun_tahsilat_eur: number; son_teslim: string | null; bugun_yol_yardim_eur: number; ay_yol_yardim_eur: number; ay_yol_yardim_adet: number }
 export interface AracKasaSatir { id: number; tarih: string; yon: "giris" | "cikis"; tur: string; tutar: number; aciklama: string; bakiye: number }
 export interface AracBorc { musteri_id: string; ad: string; tip: string; kalan_borc_eur: number; konsinye_adet: number; konsinye_deger_eur: number }
 
@@ -9,13 +9,13 @@ const TUR: Record<string, string> = { satis: "Satış", tahsilat: "Tahsilat", yo
 const zaman = (v: string | null) => v ? new Date(v).toLocaleString("tr-TR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
 
 /** Araç kasası: bakiye, bugünkü satış, son hareketler; yöneticide "teslim aldım" formu */
-export function AracKasasi({ ozet, defter, teslim }: { ozet: AracKasaOzet; defter: AracKasaSatir[]; teslim?: (f: FormData) => Promise<void> }) {
+export function AracKasasi({ ozet, defter, yolYardim, teslim }: { ozet: AracKasaOzet; defter: AracKasaSatir[]; yolYardim: AracKasaSatir[]; teslim?: (f: FormData) => Promise<void> }) {
   const bakiye = Number(ozet.bakiye_eur);
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3">
         <Istatistik etiket="Araç kasasında" deger={eur(bakiye)} alt="ana kasaya teslim edilecek" ton={bakiye > 0 ? "uyari" : undefined} />
-        <Istatistik etiket="Bugün: satış + tahsilat" deger={eur(Number(ozet.bugun_satis_eur) + Number(ozet.bugun_tahsilat_eur))} alt={`Satış ${eur(ozet.bugun_satis_eur)} · tahsilat ${eur(ozet.bugun_tahsilat_eur)} · son teslim ${zaman(ozet.son_teslim)}`} />
+        <Istatistik etiket="Bugün: satış + tahsilat + yol yardım" deger={eur(Number(ozet.bugun_satis_eur) + Number(ozet.bugun_tahsilat_eur) + Number(ozet.bugun_yol_yardim_eur))} alt={`Satış ${eur(ozet.bugun_satis_eur)} · tahsilat ${eur(ozet.bugun_tahsilat_eur)} · yol yardım ${eur(ozet.bugun_yol_yardim_eur)} · son teslim ${zaman(ozet.son_teslim)}`} />
       </div>
       {teslim && bakiye > 0 && (
         <Kart baslik="Ana kasaya teslim aldım">
@@ -28,25 +28,36 @@ export function AracKasasi({ ozet, defter, teslim }: { ozet: AracKasaOzet; defte
           </form>
         </Kart>
       )}
-      <Kart baslik="Araç kasası hareketleri">
-        {defter.length === 0 ? <Bos>Henüz hareket yok.</Bos> : (
-          <ul className="flex flex-col divide-y divide-[var(--cizgi)]">
-            {defter.map((d) => (
-              <li key={d.id} className="flex items-center justify-between gap-3 py-2">
-                <div className="min-w-0">
-                  <div className="font-medium">{TUR[d.tur] ?? d.tur}</div>
-                  <div className="alt-metin truncate">{zaman(d.tarih)} · {d.aciklama}</div>
-                </div>
-                <div className="text-right">
-                  <div className="font-semibold" style={{ color: d.yon === "giris" ? "var(--basari)" : undefined }}>{d.yon === "giris" ? "+" : "−"}{eur(d.tutar)}</div>
-                  <div className="alt-metin">{eur(d.bakiye)}</div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+      <Kart baslik="Yol yardım kasası" sag={<a href="/arac?sekme=yol" className="btn btn-ikincil btn-kucuk">Yol yardım kaydı</a>}>
+        <div className="mb-3 grid grid-cols-2 gap-3">
+          <Istatistik etiket="Bugün yol yardım (peşin)" deger={eur(ozet.bugun_yol_yardim_eur)} />
+          <Istatistik etiket="Bu ay yol yardım (peşin)" deger={eur(ozet.ay_yol_yardim_eur)} alt={`Bu ay ${ozet.ay_yol_yardim_adet} yardım (veresiye/ücretsiz dahil)`} />
+        </div>
+        {yolYardim.length === 0 ? <Bos>Araç kasasında henüz yol yardım parası yok.</Bos> : <Defter satirlar={yolYardim} />}
+      </Kart>
+      <Kart baslik="Araç kasası hareketleri (hepsi)">
+        {defter.length === 0 ? <Bos>Henüz hareket yok.</Bos> : <Defter satirlar={defter} />}
       </Kart>
     </div>
+  );
+}
+
+function Defter({ satirlar }: { satirlar: AracKasaSatir[] }) {
+  return (
+    <ul className="flex flex-col divide-y divide-[var(--cizgi)]">
+      {satirlar.map((d) => (
+        <li key={d.id} className="flex items-center justify-between gap-3 py-2">
+          <div className="min-w-0">
+            <div className="font-medium">{TUR[d.tur] ?? d.tur}</div>
+            <div className="alt-metin truncate">{zaman(d.tarih)} · {d.aciklama}</div>
+          </div>
+          <div className="text-right">
+            <div className="font-semibold" style={{ color: d.yon === "giris" ? "var(--basari)" : undefined }}>{d.yon === "giris" ? "+" : "−"}{eur(d.tutar)}</div>
+            <div className="alt-metin">{eur(d.bakiye)}</div>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 

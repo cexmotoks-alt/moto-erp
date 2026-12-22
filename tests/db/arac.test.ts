@@ -468,3 +468,24 @@ describe("Yol yardım", () => {
     await expect(b.olarak("yonetici", k.yonetici, `select yol_yardim_iptal($1, 'x')`, [await id("pesin")])).rejects.toThrow(/zaten iptal/);
   }));
 });
+
+describe("Araç kasasında yol yardım", () => {
+  it("özet bugünkü/aylık peşin yol yardımı ayrı verir; defter yol yardım hareketlerini süzer", () => islemde(async (b) => {
+    const k = await kur(b);
+    const u = await k.urun("Buf", 5);
+    await b.olarak("yonetici", k.yonetici, `select acilis_stogu($1, 10, 1)`, [u]);
+    await b.olarak("yonetici", k.yonetici, `select arac_hareket('yukleme', $1::jsonb)`, [JSON.stringify([{ urun_id: u, adet: 2 }])]);
+    await b.olarak("yonetici", k.yonetici, `select arac_satis($1::jsonb)`, [JSON.stringify([{ urun_id: u, adet: 1, birim_fiyat: 8 }])]);
+    const yy = `select arac_yol_yardim('A', '', '', '', 'lastik', '', $1, $2, $3)`;
+    await b.olarak("yonetici", k.yonetici, yy, [15, "pesin", null]);
+    await b.olarak("yonetici", k.yonetici, yy, [25, "veresiye", k.bayiMusteri]);
+    await b.olarak("yonetici", k.yonetici, yy, [0, "ucretsiz", null]);
+    const [oz] = await b.olarak("yonetici", k.yonetici, `select * from arac_kasa_ozet()`);
+    expect([Number(oz.bakiye_eur), Number(oz.bugun_satis_eur), Number(oz.bugun_yol_yardim_eur), Number(oz.ay_yol_yardim_eur), oz.ay_yol_yardim_adet])
+      .toEqual([23, 8, 15, 15, 3]);
+    const d = await b.olarak("yonetici", k.yonetici, `select * from arac_kasa_defteri(20, 'yol_yardimlari')`);
+    expect(d.map((r) => [r.tur, Number(r.tutar)])).toEqual([["yol_yardim", 15]]);
+    expect((await b.olarak("yonetici", k.yonetici, `select * from arac_kasa_defteri(20)`)).length).toBe(2);
+    expect(await b.olarak("bayi", k.bayi, `select * from arac_kasa_ozet()`)).toEqual([]);
+  }));
+});
